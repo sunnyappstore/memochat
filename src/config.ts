@@ -37,7 +37,7 @@ const EnvSchema = z.object({
   // Memory Compaction
   COMPACTION_MIN_EPISODIC: z.coerce.number().default(6),
   // Localization & Proactive Reminders
-  DEFAULT_TIMEZONE: z.string().default('Asia/Dhaka'),
+  DEFAULT_TIMEZONE: z.string().default('UTC'),
   REMINDER_FOLLOWUP_MINUTES: z.coerce.number().default(30),
   REMINDER_MAX_FOLLOWUPS: z.coerce.number().default(2),
   // Telegram Bot API
@@ -55,13 +55,8 @@ const EnvSchema = z.object({
   R2_BUCKET_NAME: z.string().optional().default(''),
   R2_PUBLIC_URL: z.string().optional().default(''),
   LOCAL_VAULT_DIR: z.string().default('./data/vault'),
-  // Billing & Subscriptions (bKash + Stripe)
+  // Billing & Subscriptions (Stripe — Global USD / EUR)
   APP_BASE_URL: z.string().default('http://localhost:3000'),
-  BKASH_BASE_URL: z.string().default('https://tokenized.sandbox.bka.sh/v1.2.0-beta'),
-  BKASH_APP_KEY: z.string().optional().default(''),
-  BKASH_APP_SECRET: z.string().optional().default(''),
-  BKASH_USERNAME: z.string().optional().default(''),
-  BKASH_PASSWORD: z.string().optional().default(''),
   STRIPE_SECRET_KEY: z.string().optional().default(''),
   STRIPE_WEBHOOK_SECRET: z.string().optional().default(''),
   // Google Calendar 2-Way Sync (OAuth 2.0)

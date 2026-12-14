@@ -7,7 +7,7 @@ import { FinanceTransaction } from '../types/index.js';
 const CreateTransactionSchema = z.object({
   type: z.enum(['expense', 'income', 'lent', 'borrowed']),
   amount: z.number().positive(),
-  currency: z.string().min(2).max(10).optional().default('BDT'),
+  currency: z.string().min(2).max(10).optional().default('USD'),
   category: z.string().max(40).optional().default('other'),
   counterparty: z.string().max(80).optional().default(''),
   note: z.string().max(240).optional().default(''),
@@ -31,7 +31,7 @@ export function computeFinanceSummary(transactions: FinanceTransaction[]): Finan
   let totalLent = 0;
   let totalBorrowed = 0;
   const byCategory: Record<string, number> = {};
-  const currency = transactions[0]?.currency ?? 'BDT';
+  const currency = transactions[0]?.currency ?? 'USD';
 
   for (const tx of transactions) {
     if (tx.type === 'expense') {

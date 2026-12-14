@@ -397,9 +397,9 @@ export class UnifiedChannelOrchestrator {
     // Quick slash commands (works even without LLM call)
     if (rawText.startsWith('/start') || rawText.startsWith('/help')) {
       const replyText = [
-        `স্বাগতম ${user.name}! আমি MemoChat — আপনার AI মেমরি ও রিমাইন্ডার অ্যাসিস্ট্যান্ট।`,
-        `• বাংলা, ইংরেজি বা Banglish-এ মেসেজ/ভয়েস নোট পাঠান (যেমন: "Kalke shokal 8 tay exam mone korai dio")।`,
-        `• ছবি বা PDF (প্রেসক্রিপশন, বিল, নোট) পাঠালে আমি তা সংরক্ষণ করে রাখবো।`,
+        `Welcome ${user.name}! I'm MemoChat — your AI Second Brain & Reminder Assistant.`,
+        `• Text or send a voice note naturally (e.g. "Remind me about the client call tomorrow at 9 AM").`,
+        `• Send photos or PDFs (receipts, invoices, notes) to archive in your Vault & make them searchable.`,
         `• Commands: /reminders, /memories, /finance, /done, /snooze 60`,
       ].join('\n');
       const delivered = await this.sendPlatformMessage(msg.platform, msg.externalId, replyText);
@@ -411,14 +411,14 @@ export class UnifiedChannelOrchestrator {
       const s = computeFinanceSummary(txs);
       const replyText =
         txs.length === 0
-          ? 'কোনো হিসাব পাওয়া যায়নি। চ্যাটে লিখুন যেমন: "Lunch e 350 taka khoroch holo" বা "Rahim ke 1000 tk dhar dilam"।'
+          ? 'No transactions logged yet. Try texting: "Spent $18 on lunch" or "Lent Alex $50".'
           : [
-              `💰 আপনার ফিন্যান্স সামারি (${s.currency}):`,
-              `• মোট খরচ (Expense): ${s.totalExpense} ${s.currency}`,
-              `• মোট আয় (Income): ${s.totalIncome} ${s.currency}`,
-              `• পাওনা (Lent): ${s.totalLent} ${s.currency}`,
-              `• দেনা (Borrowed): ${s.totalBorrowed} ${s.currency}`,
-              `• ব্যালেন্স: ${s.netBalance} ${s.currency}`,
+              `💰 Finance Summary (${s.currency}):`,
+              `• Total Expense: ${s.totalExpense} ${s.currency}`,
+              `• Total Income: ${s.totalIncome} ${s.currency}`,
+              `• Lent: ${s.totalLent} ${s.currency}`,
+              `• Borrowed: ${s.totalBorrowed} ${s.currency}`,
+              `• Net Balance: ${s.netBalance} ${s.currency}`,
             ].join('\n');
       const delivered = await this.sendPlatformMessage(msg.platform, msg.externalId, replyText);
       return { userId: user.id, conversationId: conversation.id, replyText, delivered };
@@ -428,8 +428,8 @@ export class UnifiedChannelOrchestrator {
       const reminders = await store.listReminders(user.id, false);
       const replyText =
         reminders.length === 0
-          ? 'আপনার কোনো আসন্ন রিমাইন্ডার নেই। চ্যাটে লিখে বা ভয়েস নোটে নতুন রিমাইন্ডার সেট করতে পারেন!'
-          : `📌 আপনার রিমাইন্ডারসমূহ:\n` +
+          ? 'No upcoming reminders. Send a text or voice note anytime to schedule one!'
+          : `📌 Your Reminders:\n` +
             reminders
               .slice(0, 10)
               .map(
@@ -445,8 +445,8 @@ export class UnifiedChannelOrchestrator {
       const memories = await store.listMemories(user.id, false);
       const replyText =
         memories.length === 0
-          ? 'এখনো কোনো স্থায়ী মেমরি সংরক্ষিত নেই।'
-          : `🧠 আপনার সংরক্ষিত মেমরি:\n` +
+          ? 'No persistent memories saved yet.'
+          : `🧠 Your Saved Memories:\n` +
             memories
               .slice(0, 10)
               .map((m, i) => `${i + 1}. [${m.category}] ${m.content}`)

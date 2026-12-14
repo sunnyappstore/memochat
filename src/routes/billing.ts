@@ -7,7 +7,7 @@ import { SubscriptionPlan } from '../types/index.js';
 
 const CheckoutSchema = z.object({
   plan: z.enum(['pro_monthly', 'pro_yearly']),
-  provider: z.enum(['bkash', 'stripe']),
+  currency: z.enum(['usd', 'eur']).optional().default('usd'),
 });
 
 export function createBillingRouter(deps: { store: IMemoryStore; billing: BillingService }) {
@@ -32,34 +32,17 @@ export function createBillingRouter(deps: { store: IMemoryStore; billing: Billin
       return res.status(400).json({ error: 'Invalid checkout payload', details: parsed.error.flatten() });
     }
     const userId = req.authUser!.sub;
-    const { plan, provider } = parsed.data;
+    const { plan, currency } = parsed.data;
 
     try {
-      const checkout =
-        provider === 'bkash'
-          ? await billing.createBkashCheckout(userId, plan)
-          : await billing.createStripeCheckout(userId, plan);
+      const checkout = await billing.createStripeCheckout(userId, plan, currency);
       return res.json({ checkout });
     } catch (err) {
       return res.status(503).json({
-        error: err instanceof Error ? err.message : 'Checkout initialization failed',
-        code: 'BILLING_PROVIDER_NOT_CONFIGURED',
+        error: err instanceof Error ? err.message : 'Stripe checkout initialization failed',
+        code: 'STRIPE_NOT_CONFIGURED',
       });
     }
-  });
-
-  // bKash Tokenized Checkout callback redirect
-  api.get('/billing/bkash/callback', async (req, res) => {
-    const status = String(req.query.status ?? '');
-    const paymentID = String(req.query.paymentID ?? '');
-    const userId = String(req.query.userId ?? '');
-    const plan = String(req.query.plan ?? 'pro_monthly') as SubscriptionPlan;
-
-    if (status === 'success' && paymentID && userId && (plan === 'pro_monthly' || plan === 'pro_yearly')) {
-      await billing.activateSubscription(userId, plan, 'bkash', paymentID);
-      return res.redirect(302, '/?billing=success&provider=bkash');
-    }
-    return res.redirect(302, '/?billing=failed&provider=bkash');
   });
 
   // Stripe Webhook receiver

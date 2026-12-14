@@ -518,12 +518,12 @@ describe('Enterprise Persistent Memory Engine', () => {
       (listFilesRes as { result?: { content: Array<{ text: string }> } }).result?.content[0].text
     ).toContain('prescription.pdf');
 
-    // 4. Billing (bKash / Stripe)
+    // 4. Billing (Stripe Global USD/EUR)
     const billing = new BillingService(store);
     expect((await store.getSubscription(user.id)).plan).toBe('free');
-    const activated = await billing.activateSubscription(user.id, 'pro_yearly', 'bkash', 'BKASH_TXN_001');
+    const activated = await billing.activateSubscription(user.id, 'pro_yearly', 'stripe', 'cs_live_001');
     expect(activated.plan).toBe('pro_yearly');
-    expect(activated.provider).toBe('bkash');
+    expect(activated.provider).toBe('stripe');
     expect(activated.currentPeriodEnd).toBeTruthy();
 
     // Cleanup & GDPR purge removes files and subscription too

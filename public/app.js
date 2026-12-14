@@ -199,11 +199,11 @@ function renderMessages() {
       <div class="empty-chat">
         <img src="/logo.jpeg" alt="MemoChat" class="empty-logo" />
         <h3>Welcome to Your AI Second Brain</h3>
-        <p>Chat in English, বাংলা, or Banglish — or tap a quick starter below to try memories, reminders, expenses, or voice notes.</p>
+        <p>Chat naturally in any language — or tap a quick starter below to try persistent memories, reminders, expenses, or voice notes.</p>
         <div class="quick-prompts">
-          <button type="button" class="prompt-chip" data-prompt="Kalke shokal 8 tay amar exam mone korai dio">⏰ Kalke shokal 8 tay exam mone korai dio</button>
-          <button type="button" class="prompt-chip" data-prompt="Aaj lunch e 350 taka khoroch holo ar Rahim ke 1500 tk dhar dilam">💰 Lunch 350 tk &amp; Rahim ke 1500 tk dhar</button>
-          <button type="button" class="prompt-chip" data-prompt="Amar peanut allergy ache ar ami Dhaka te thaki">🧠 Save my location &amp; allergy</button>
+          <button type="button" class="prompt-chip" data-prompt="Remind me about my product launch call tomorrow at 9 AM">⏰ Remind me: Launch call tomorrow at 9 AM</button>
+          <button type="button" class="prompt-chip" data-prompt="Spent $24 on lunch today and lent Alex $60 for dinner">💰 Log $24 lunch &amp; $60 lent to Alex</button>
+          <button type="button" class="prompt-chip" data-prompt="Remember I live in Berlin, I am vegetarian, and I prefer concise bullet points">🧠 Save my location, diet &amp; style</button>
           <button type="button" class="prompt-chip" data-prompt="What do you remember about me so far?">✨ What do you remember about me?</button>
         </div>
       </div>
@@ -489,6 +489,12 @@ $('chatInput').addEventListener('keydown', (e) => {
   }
 });
 
+$('chatInput').addEventListener('input', (e) => {
+  const el = e.target;
+  el.style.height = 'auto';
+  el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+});
+
 document.querySelectorAll('.seg-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     state.provider = btn.dataset.provider;
@@ -544,7 +550,7 @@ function renderReminders() {
   const list = $('remindersList');
   if (!list) return;
   if (state.reminders.length === 0) {
-    list.innerHTML = `<div class="empty-list">No active reminders. Add one above or ask in chat (e.g. "Kalke shokal 8 tay exam").</div>`;
+    list.innerHTML = `<div class="empty-list">No active reminders. Add one above or ask in chat (e.g. "Remind me about the client call tomorrow at 9 AM").</div>`;
     return;
   }
   list.innerHTML = '';
@@ -711,14 +717,14 @@ async function loadFinance() {
     const data = await apiFetch(`/api/users/${state.user.id}/finance`);
     state.transactions = data.transactions || [];
     const s = data.summary || {
-      currency: 'BDT',
+      currency: 'USD',
       totalExpense: 0,
       totalIncome: 0,
       netBalance: 0,
       totalLent: 0,
       totalBorrowed: 0,
     };
-    const sym = s.currency === 'BDT' ? '৳' : `${s.currency} `;
+    const sym = s.currency === 'EUR' ? '€' : s.currency === 'USD' ? '$' : `${s.currency} `;
     if ($('finNetBadge')) $('finNetBadge').textContent = `Net ${sym}${s.netBalance}`;
     if ($('finExpText')) $('finExpText').textContent = `Expense: ${sym}${s.totalExpense}`;
     if ($('finIncText')) $('finIncText').textContent = `Income: ${sym}${s.totalIncome}`;
@@ -734,14 +740,14 @@ function renderFinance() {
   const list = $('financeList');
   if (!list) return;
   if (state.transactions.length === 0) {
-    list.innerHTML = `<div class="empty-list">No transactions yet. Log above or chat e.g. "Lunch e 350 taka khoroch holo".</div>`;
+    list.innerHTML = `<div class="empty-list">No transactions yet. Log above or chat e.g. "Spent $24 on lunch today".</div>`;
     return;
   }
   list.innerHTML = '';
   for (const tx of state.transactions) {
     const card = document.createElement('div');
     card.className = 'mem-card';
-    const sym = tx.currency === 'BDT' ? '৳' : `${tx.currency} `;
+    const sym = tx.currency === 'EUR' ? '€' : tx.currency === 'USD' ? '$' : `${tx.currency} `;
     card.innerHTML = `
       <div class="mem-card-top">
         <div class="tag-row">
@@ -1067,11 +1073,11 @@ $('gcalDisconnectBtn').addEventListener('click', async () => {
 
 document.querySelectorAll('[data-checkout]').forEach((btn) => {
   btn.addEventListener('click', async () => {
-    const [plan, provider] = btn.dataset.checkout.split(':');
+    const [plan, currency] = btn.dataset.checkout.split(':');
     try {
       const res = await apiFetch('/api/billing/checkout', {
         method: 'POST',
-        body: JSON.stringify({ plan, provider }),
+        body: JSON.stringify({ plan, currency }),
       });
       if (res.checkout?.checkoutUrl) {
         window.location.href = res.checkout.checkoutUrl;

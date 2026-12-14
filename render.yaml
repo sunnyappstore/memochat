@@ -10,7 +10,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: DEFAULT_TIMEZONE
-        value: Asia/Dhaka
+        value: UTC
       - key: JWT_SECRET
         generateValue: true
       - key: APP_BASE_URL
@@ -41,15 +41,9 @@ services:
         sync: false
       - key: WHATSAPP_VERIFY_TOKEN
         generateValue: true
-      - key: BKASH_APP_KEY
-        sync: false
-      - key: BKASH_APP_SECRET
-        sync: false
-      - key: BKASH_USERNAME
-        sync: false
-      - key: BKASH_PASSWORD
-        sync: false
       - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
         sync: false
       - key: GOOGLE_CLIENT_ID
         sync: false

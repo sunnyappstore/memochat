@@ -101,7 +101,7 @@ export interface StoredFile {
 
 export type SubscriptionPlan = 'free' | 'pro_monthly' | 'pro_yearly';
 export type SubscriptionStatus = 'active' | 'cancelled' | 'past_due';
-export type BillingProvider = 'none' | 'bkash' | 'stripe';
+export type BillingProvider = 'none' | 'stripe';
 
 export interface UserSubscription {
   userId: string;

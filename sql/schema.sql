@@ -137,7 +137,7 @@ CREATE TABLE IF NOT EXISTS user_reminders (
   title TEXT NOT NULL,
   notes TEXT NOT NULL DEFAULT '',
   due_at TIMESTAMPTZ NOT NULL,
-  timezone TEXT NOT NULL DEFAULT 'Asia/Dhaka',
+  timezone TEXT NOT NULL DEFAULT 'UTC',
   recurrence TEXT NOT NULL DEFAULT 'none' CHECK (recurrence IN ('none', 'daily', 'weekly', 'monthly')),
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'sent', 'snoozed', 'completed', 'cancelled')),
   channel TEXT NOT NULL DEFAULT 'web' CHECK (channel IN ('web', 'telegram', 'whatsapp')),
@@ -184,12 +184,12 @@ CREATE TABLE IF NOT EXISTS user_files (
 
 CREATE INDEX IF NOT EXISTS idx_user_files_user ON user_files(user_id, created_at DESC);
 
--- User Billing Subscriptions (bKash / Stripe)
+-- User Billing Subscriptions (Stripe Global)
 CREATE TABLE IF NOT EXISTS user_subscriptions (
   user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   plan TEXT NOT NULL DEFAULT 'free' CHECK (plan IN ('free', 'pro_monthly', 'pro_yearly')),
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'cancelled', 'past_due')),
-  provider TEXT NOT NULL DEFAULT 'none' CHECK (provider IN ('none', 'bkash', 'stripe')),
+  provider TEXT NOT NULL DEFAULT 'none' CHECK (provider IN ('none', 'stripe')),
   provider_ref TEXT,
   current_period_end TIMESTAMPTZ,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -213,7 +213,7 @@ CREATE TABLE IF NOT EXISTS user_transactions (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   type TEXT NOT NULL CHECK (type IN ('expense', 'income', 'lent', 'borrowed')),
   amount DOUBLE PRECISION NOT NULL CHECK (amount > 0),
-  currency TEXT NOT NULL DEFAULT 'BDT',
+  currency TEXT NOT NULL DEFAULT 'USD',
   category TEXT NOT NULL DEFAULT 'other',
   counterparty TEXT NOT NULL DEFAULT '',
   note TEXT NOT NULL DEFAULT '',

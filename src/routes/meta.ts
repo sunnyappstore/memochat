@@ -172,10 +172,10 @@ export function createMetaRouter(deps: {
           post: { summary: 'MCP JSON-RPC 2.0 Server (connect Claude, ChatGPT, or coding agents)' },
         },
         '/api/billing/plans': {
-          get: { security: [], summary: 'List subscription plans (BDT/USD) and bKash/Stripe status' },
+          get: { security: [], summary: 'List global subscription plans (USD/EUR) and Stripe status' },
         },
         '/api/billing/checkout': {
-          post: { summary: 'Create bKash or Stripe checkout session for Pro Monthly / Yearly' },
+          post: { summary: 'Create Stripe Checkout session for Pro Monthly / Yearly (USD or EUR)' },
         },
         '/api/metrics': {
           get: { security: [], summary: 'Prometheus text metrics endpoint' },

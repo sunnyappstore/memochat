@@ -20,28 +20,28 @@
     <div id="authGate" class="auth-gate hidden">
       <div class="landing-grid">
         <section class="landing-hero">
-          <div class="hero-badge">🌿 AI Second Brain · বাংলা · Banglish · English</div>
+          <div class="hero-badge">🌿 AI Second Brain · Persistent Memory · GDPR Compliant</div>
           <h2 class="hero-title">
             Remember Everything.<br />
             <span>Never Miss a Beat.</span>
           </h2>
           <p class="hero-desc">
-            Chat naturally like texting a friend — MemoChat remembers your facts, schedules proactive
-            reminders with Google Calendar 2-way sync, saves your PDFs/prescriptions in Cloudflare R2,
-            tracks Banglish expenses, and quizzes you on your notes.
+            Chat naturally like texting a friend — MemoChat remembers your personal context, schedules
+            proactive reminders with Google Calendar 2-way sync, archives PDFs &amp; voice notes in
+            Cloudflare R2, tracks expenses, and generates study quizzes from your notes.
           </p>
           <div class="hero-features">
             <div class="hero-feat"><span>💬</span><strong>WhatsApp &amp; Telegram</strong><small>Interactive Done / Snooze buttons</small></div>
             <div class="hero-feat"><span>🔔</span><strong>Proactive Reminders</strong><small>Recurring + Google Calendar Sync</small></div>
             <div class="hero-feat"><span>☁️</span><strong>Cloudflare R2 Vault</strong><small>Voice notes, Photos &amp; PDF OCR</small></div>
-            <div class="hero-feat"><span>💰</span><strong>Expense Tracker</strong><small>Auto-logs Banglish &amp; BDT</small></div>
+            <div class="hero-feat"><span>💰</span><strong>Expense Tracker</strong><small>Auto-logs USD, EUR &amp; multi-currency</small></div>
             <div class="hero-feat"><span>📝</span><strong>AI Study Quizzes</strong><small>Practice MCQs from your notes</small></div>
             <div class="hero-feat"><span>🔌</span><strong>MCP Server Ready</strong><small>Connect Claude, ChatGPT &amp; Agents</small></div>
           </div>
           <div class="hero-pricing-strip">
             <span>Free Starter Included</span>
             <span>·</span>
-            <span>Pro from <strong>৳290/mo</strong> via bKash or <strong>$4/mo</strong> Stripe</span>
+            <span>Pro from <strong>$9/mo</strong> or <strong>$79/yr</strong> via Stripe (USD / EUR)</span>
           </div>
         </section>
 
@@ -187,18 +187,18 @@
             <img src="/logo.jpeg" alt="MemoChat" class="empty-logo" />
             <h3>Welcome to Your AI Second Brain</h3>
             <p>
-              Chat in English, বাংলা, or Banglish — or tap a quick starter below to try memories,
-              reminders, expenses, or voice notes.
+              Chat naturally in any language — or tap a quick starter below to try persistent
+              memories, reminders, expenses, or voice notes.
             </p>
             <div class="quick-prompts">
-              <button type="button" class="prompt-chip" data-prompt="Kalke shokal 8 tay amar exam mone korai dio">
-                ⏰ Kalke shokal 8 tay exam mone korai dio
+              <button type="button" class="prompt-chip" data-prompt="Remind me about my product launch call tomorrow at 9 AM">
+                ⏰ Remind me: Launch call tomorrow at 9 AM
               </button>
-              <button type="button" class="prompt-chip" data-prompt="Aaj lunch e 350 taka khoroch holo ar Rahim ke 1500 tk dhar dilam">
-                💰 Lunch 350 tk &amp; Rahim ke 1500 tk dhar
+              <button type="button" class="prompt-chip" data-prompt="Spent $24 on lunch today and lent Alex $60 for dinner">
+                💰 Log $24 lunch &amp; $60 lent to Alex
               </button>
-              <button type="button" class="prompt-chip" data-prompt="Amar peanut allergy ache ar ami Dhaka te thaki">
-                🧠 Save my location &amp; allergy
+              <button type="button" class="prompt-chip" data-prompt="Remember I live in Berlin, I am vegetarian, and I prefer concise bullet points">
+                🧠 Save my location, diet &amp; style
               </button>
               <button type="button" class="prompt-chip" data-prompt="What do you remember about me so far?">
                 ✨ What do you remember about me?
@@ -234,7 +234,7 @@
           <textarea
             id="chatInput"
             rows="1"
-            placeholder="Message in English, বাংলা, or Banglish..."
+            placeholder="Message MemoChat... (Press Enter to send, Shift+Enter for new line)"
           ></textarea>
           <button id="sendBtn" type="submit" class="btn-primary">Send</button>
         </form>
@@ -243,27 +243,50 @@
       <!-- Right Inspector Panel -->
       <aside id="rightInspector" class="inspector-panel">
         <div class="inspector-header">
-          <div class="inspector-header-bar tablet-only">
-            <strong>Workspace Tools</strong>
-            <button id="closeInspectorBtn" class="btn-ghost btn-xs" type="button" aria-label="Close">✕</button>
+          <div class="inspector-title-row">
+            <div>
+              <div class="inspector-title">Second Brain Workspace</div>
+              <div class="inspector-sub">Memory · Reminders · Vault · Finance</div>
+            </div>
+            <button id="closeInspectorBtn" class="btn-ghost btn-xs tablet-only" type="button" aria-label="Close">✕</button>
           </div>
           <div class="inspector-tabs">
             <button class="insp-tab active" data-tab="memories" type="button">
-              Memories <span class="count-badge" id="memCount">0</span>
+              <span class="tab-icon">🧠</span>
+              <span class="tab-label">Memory</span>
+              <span class="count-badge" id="memCount">0</span>
             </button>
             <button class="insp-tab" data-tab="reminders" type="button">
-              Reminders <span class="count-badge" id="remCount">0</span>
+              <span class="tab-icon">🔔</span>
+              <span class="tab-label">Remind</span>
+              <span class="count-badge" id="remCount">0</span>
             </button>
             <button class="insp-tab" data-tab="vault" type="button">
-              R2 Vault <span class="count-badge" id="fileCount">0</span>
+              <span class="tab-icon">☁️</span>
+              <span class="tab-label">Vault</span>
+              <span class="count-badge" id="fileCount">0</span>
             </button>
-            <button class="insp-tab" data-tab="finance" type="button">Finance</button>
-            <button class="insp-tab" data-tab="quiz" type="button">Quiz</button>
+            <button class="insp-tab" data-tab="finance" type="button">
+              <span class="tab-icon">💰</span>
+              <span class="tab-label">Finance</span>
+            </button>
+            <button class="insp-tab" data-tab="quiz" type="button">
+              <span class="tab-icon">📝</span>
+              <span class="tab-label">Quiz</span>
+            </button>
             <button class="insp-tab" data-tab="entities" type="button">
-              Graph <span class="count-badge" id="entityCount">0</span>
+              <span class="tab-icon">🕸️</span>
+              <span class="tab-label">Graph</span>
+              <span class="count-badge" id="entityCount">0</span>
             </button>
-            <button class="insp-tab" data-tab="hub" type="button">Hub</button>
-            <button class="insp-tab" data-tab="audit" type="button">Audit</button>
+            <button class="insp-tab" data-tab="hub" type="button">
+              <span class="tab-icon">🔌</span>
+              <span class="tab-label">Hub</span>
+            </button>
+            <button class="insp-tab" data-tab="audit" type="button">
+              <span class="tab-icon">🛡️</span>
+              <span class="tab-label">Audit</span>
+            </button>
           </div>
         </div>
 
@@ -306,7 +329,7 @@
         <!-- Proactive Reminders Tab -->
         <div id="tabPanelReminders" class="inspector-body hidden">
           <form id="addReminderForm" class="add-memory-form">
-            <input id="remTitle" type="text" required placeholder="e.g. Exam at 8 AM / Oshudh khabo" />
+            <input id="remTitle" type="text" required placeholder="e.g. Investor call at 9 AM / Take vitamins" />
             <div class="add-memory-row">
               <input id="remDueAt" type="datetime-local" required />
               <select id="remRecurrence">
@@ -345,15 +368,15 @@
           <div class="mem-card" id="financeSummaryCard">
             <div class="mem-card-top">
               <strong>Finance Summary</strong>
-              <span class="tag tag-green" id="finNetBadge">৳0</span>
+              <span class="tag tag-green" id="finNetBadge">$0</span>
             </div>
             <div class="mem-footer" style="margin-top:6px;">
-              <span id="finExpText">Expense: ৳0</span>
-              <span id="finIncText">Income: ৳0</span>
+              <span id="finExpText">Expense: $0</span>
+              <span id="finIncText">Income: $0</span>
             </div>
             <div class="mem-footer" style="margin-top:4px;">
-              <span id="finLentText">Lent: ৳0</span>
-              <span id="finBorText">Borrowed: ৳0</span>
+              <span id="finLentText">Lent: $0</span>
+              <span id="finBorText">Borrowed: $0</span>
             </div>
           </div>
 
@@ -362,10 +385,10 @@
               <select id="finType">
                 <option value="expense">Expense</option>
                 <option value="income">Income</option>
-                <option value="lent">Lent (Dhar Dilam)</option>
-                <option value="borrowed">Borrowed (Dhar Nilam)</option>
+                <option value="lent">Lent</option>
+                <option value="borrowed">Borrowed</option>
               </select>
-              <input id="finAmount" type="number" step="any" min="1" required placeholder="Amount (BDT)" />
+              <input id="finAmount" type="number" step="any" min="1" required placeholder="Amount (USD)" />
             </div>
             <div class="add-memory-row">
               <input id="finCategory" type="text" placeholder="Category (food, bills, loan)" />
@@ -415,7 +438,7 @@
                   <option value="telegram">Telegram</option>
                   <option value="whatsapp">WhatsApp</option>
                 </select>
-                <input id="channelExternalId" type="text" required placeholder="Chat ID or 8801XXXXXXXXX" />
+                <input id="channelExternalId" type="text" required placeholder="Chat ID or +14155550199" />
                 <button type="submit" class="btn-primary btn-xs">Link</button>
               </div>
             </form>
@@ -453,18 +476,18 @@
 
           <div class="mem-card">
             <div class="mem-card-top">
-              <strong>Subscription &amp; Billing</strong>
+              <strong>Subscription &amp; Billing (Stripe)</strong>
               <span class="tag tag-green" id="currentPlanBadge">FREE</span>
             </div>
             <div class="billing-actions">
-              <button class="btn-primary btn-xs" data-checkout="pro_monthly:bkash" type="button">
-                Pro Monthly · bKash ৳290
+              <button class="btn-primary btn-xs" data-checkout="pro_monthly:usd" type="button">
+                Pro Monthly · $9/mo
               </button>
-              <button class="btn-gold btn-xs" data-checkout="pro_yearly:bkash" type="button">
-                Pro Yearly · bKash ৳1,990
+              <button class="btn-gold btn-xs" data-checkout="pro_yearly:usd" type="button">
+                Pro Yearly · $79/yr
               </button>
-              <button class="btn-secondary btn-xs" data-checkout="pro_monthly:stripe" type="button">
-                Stripe $4/mo
+              <button class="btn-secondary btn-xs" data-checkout="pro_monthly:eur" type="button">
+                EU · €9/mo
               </button>
             </div>
           </div>
