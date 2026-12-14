@@ -36,6 +36,38 @@ const EnvSchema = z.object({
   LOCAL_DATA_FILE: z.string().default('./data/memochat-store.json'),
   // Memory Compaction
   COMPACTION_MIN_EPISODIC: z.coerce.number().default(6),
+  // Localization & Proactive Reminders
+  DEFAULT_TIMEZONE: z.string().default('Asia/Dhaka'),
+  REMINDER_FOLLOWUP_MINUTES: z.coerce.number().default(30),
+  REMINDER_MAX_FOLLOWUPS: z.coerce.number().default(2),
+  // Telegram Bot API
+  TELEGRAM_BOT_TOKEN: z.string().optional().default(''),
+  TELEGRAM_WEBHOOK_SECRET: z.string().optional().default(''),
+  // WhatsApp Cloud API (Meta)
+  WHATSAPP_ACCESS_TOKEN: z.string().optional().default(''),
+  WHATSAPP_PHONE_NUMBER_ID: z.string().optional().default(''),
+  WHATSAPP_VERIFY_TOKEN: z.string().optional().default('memochat-whatsapp-verify'),
+  WHATSAPP_API_VERSION: z.string().default('v21.0'),
+  // Cloudflare R2 Original File Vault (S3-compatible)
+  R2_ACCOUNT_ID: z.string().optional().default(''),
+  R2_ACCESS_KEY_ID: z.string().optional().default(''),
+  R2_SECRET_ACCESS_KEY: z.string().optional().default(''),
+  R2_BUCKET_NAME: z.string().optional().default(''),
+  R2_PUBLIC_URL: z.string().optional().default(''),
+  LOCAL_VAULT_DIR: z.string().default('./data/vault'),
+  // Billing & Subscriptions (bKash + Stripe)
+  APP_BASE_URL: z.string().default('http://localhost:3000'),
+  BKASH_BASE_URL: z.string().default('https://tokenized.sandbox.bka.sh/v1.2.0-beta'),
+  BKASH_APP_KEY: z.string().optional().default(''),
+  BKASH_APP_SECRET: z.string().optional().default(''),
+  BKASH_USERNAME: z.string().optional().default(''),
+  BKASH_PASSWORD: z.string().optional().default(''),
+  STRIPE_SECRET_KEY: z.string().optional().default(''),
+  STRIPE_WEBHOOK_SECRET: z.string().optional().default(''),
+  // Google Calendar 2-Way Sync (OAuth 2.0)
+  GOOGLE_CLIENT_ID: z.string().optional().default(''),
+  GOOGLE_CLIENT_SECRET: z.string().optional().default(''),
+  GOOGLE_REDIRECT_URI: z.string().optional().default(''),
 });
 
 export const config = EnvSchema.parse(process.env);

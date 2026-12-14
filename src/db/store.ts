@@ -1,15 +1,30 @@
 import {
+  BillingProvider,
+  ChannelLink,
   ChatMessage,
   Conversation,
+  FinanceTransaction,
+  GoogleCalendarConnection,
   MemoryAuditLog,
   MemoryCategory,
   MemoryEntity,
   MemoryStatus,
   MemoryType,
+  MessagingPlatform,
+  QuizQuestion,
+  Reminder,
+  ReminderRecurrence,
+  ReminderStatus,
+  StoredFile,
+  StudyQuiz,
+  SubscriptionPlan,
+  SubscriptionStatus,
+  TransactionType,
   UserMemory,
   UserProfile,
   UserRecord,
   UserRole,
+  UserSubscription,
 } from '../types/index.js';
 
 export interface CreateUserInput {
@@ -42,6 +57,63 @@ export interface UpsertEntityInput {
   object: string;
   confidence?: number;
   sourceMemoryId?: string | null;
+}
+
+export interface CreateReminderInput {
+  userId: string;
+  title: string;
+  notes?: string;
+  dueAt: string;
+  timezone?: string;
+  recurrence?: ReminderRecurrence;
+  channel?: MessagingPlatform;
+  channelTarget?: string | null;
+  googleEventId?: string | null;
+}
+
+export interface UpsertChannelLinkInput {
+  userId: string;
+  platform: 'telegram' | 'whatsapp';
+  externalId: string;
+  displayName?: string;
+}
+
+export interface CreateStoredFileInput {
+  id?: string;
+  userId: string;
+  filename: string;
+  mimeType: string;
+  kind: 'audio' | 'image' | 'pdf' | 'other';
+  sizeBytes: number;
+  storageBackend: 'cloudflare-r2' | 'local-vault';
+  objectKey: string;
+  extractedSummary?: string;
+}
+
+export interface UpsertSubscriptionInput {
+  userId: string;
+  plan: SubscriptionPlan;
+  status: SubscriptionStatus;
+  provider: BillingProvider;
+  providerRef?: string | null;
+  currentPeriodEnd?: string | null;
+}
+
+export interface CreateTransactionInput {
+  userId: string;
+  type: TransactionType;
+  amount: number;
+  currency?: string;
+  category?: string;
+  counterparty?: string;
+  note?: string;
+  occurredAt?: string;
+}
+
+export interface CreateQuizInput {
+  userId: string;
+  topic: string;
+  questions: QuizQuestion[];
 }
 
 export interface IMemoryStore {
@@ -107,4 +179,58 @@ export interface IMemoryStore {
   // Audit logs
   addAuditLog(log: Omit<MemoryAuditLog, 'id' | 'createdAt'>): Promise<MemoryAuditLog>;
   listAuditLogs(userId: string, limit?: number): Promise<MemoryAuditLog[]>;
+
+  // Proactive Reminders
+  createReminder(input: CreateReminderInput): Promise<Reminder>;
+  getReminder(reminderId: string, userId?: string): Promise<Reminder | null>;
+  getReminderByGoogleEventId(userId: string, googleEventId: string): Promise<Reminder | null>;
+  listReminders(userId: string, includeInactive?: boolean): Promise<Reminder[]>;
+  listDueReminders(beforeIso: string): Promise<Reminder[]>;
+  updateReminder(
+    reminderId: string,
+    userId: string,
+    updates: {
+      title?: string;
+      notes?: string;
+      dueAt?: string;
+      recurrence?: ReminderRecurrence;
+      status?: ReminderStatus;
+      followUpCount?: number;
+      lastSentAt?: string | null;
+      googleEventId?: string | null;
+    }
+  ): Promise<Reminder | null>;
+
+  // Messaging Channel Links (Telegram / WhatsApp)
+  upsertChannelLink(input: UpsertChannelLinkInput): Promise<ChannelLink>;
+  getChannelLink(platform: 'telegram' | 'whatsapp', externalId: string): Promise<ChannelLink | null>;
+  listChannelLinks(userId: string): Promise<ChannelLink[]>;
+
+  // Cloudflare R2 / Original File Vault
+  createStoredFile(input: CreateStoredFileInput): Promise<StoredFile>;
+  getStoredFile(fileId: string, userId: string): Promise<StoredFile | null>;
+  listStoredFiles(userId: string): Promise<StoredFile[]>;
+  deleteStoredFile(fileId: string, userId: string): Promise<boolean>;
+
+  // Billing Subscriptions
+  getSubscription(userId: string): Promise<UserSubscription>;
+  upsertSubscription(input: UpsertSubscriptionInput): Promise<UserSubscription>;
+
+  // Google Calendar 2-Way Sync
+  getGoogleCalendarConnection(userId: string): Promise<GoogleCalendarConnection | null>;
+  upsertGoogleCalendarConnection(
+    conn: Omit<GoogleCalendarConnection, 'updatedAt'>
+  ): Promise<GoogleCalendarConnection>;
+  deleteGoogleCalendarConnection(userId: string): Promise<boolean>;
+
+  // Finance & Expense Tracker
+  createTransaction(input: CreateTransactionInput): Promise<FinanceTransaction>;
+  listTransactions(userId: string, limit?: number): Promise<FinanceTransaction[]>;
+  deleteTransaction(transactionId: string, userId: string): Promise<boolean>;
+
+  // AI Study Quizzes
+  createQuiz(input: CreateQuizInput): Promise<StudyQuiz>;
+  getQuiz(quizId: string, userId: string): Promise<StudyQuiz | null>;
+  listQuizzes(userId: string, limit?: number): Promise<StudyQuiz[]>;
+  recordQuizScore(quizId: string, userId: string, score: number): Promise<StudyQuiz | null>;
 }

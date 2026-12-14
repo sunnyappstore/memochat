@@ -1,9 +1,14 @@
 import { Router } from 'express';
+import { BillingService } from '../billing/service.js';
 import { SemanticMemoryCache } from '../cache/memoryCache.js';
+import { TelegramClient, WhatsAppClient } from '../channels/messaging.js';
 import { IMemoryStore } from '../db/store.js';
 import { IEmbeddingProvider } from '../llm/embeddings.js';
+import { MultimodalProcessor } from '../llm/multimodal.js';
 import { LLMRouter } from '../llm/router.js';
 import { AsyncMemoryWorker } from '../memory/worker.js';
+import { ReminderSchedulerService } from '../reminders/scheduler.js';
+import { CloudflareR2VaultService } from '../storage/r2Vault.js';
 
 export function createMetaRouter(deps: {
   store: IMemoryStore;
@@ -11,17 +16,44 @@ export function createMetaRouter(deps: {
   embedder: IEmbeddingProvider;
   cache: SemanticMemoryCache;
   worker: AsyncMemoryWorker;
+  scheduler?: ReminderSchedulerService;
+  multimodal?: MultimodalProcessor;
+  telegram?: TelegramClient;
+  whatsapp?: WhatsAppClient;
+  vault?: CloudflareR2VaultService;
+  billing?: BillingService;
 }) {
   const api = Router();
-  const { store, router, embedder, cache, worker } = deps;
+  const {
+    store,
+    router,
+    embedder,
+    cache,
+    worker,
+    scheduler,
+    multimodal,
+    telegram,
+    whatsapp,
+    vault,
+    billing,
+  } = deps;
 
   api.get('/health', (_req, res) => {
     res.json({
       status: 'ok',
-      version: '2.0.0-enterprise',
+      version: '2.2.0-second-brain',
       storageMode: store.mode,
+      vault: vault?.getStatus() ?? null,
       cache: cache.getStats(),
       worker: worker.getTelemetry(),
+      reminders: scheduler?.getTelemetry() ?? null,
+      multimodalConfigured: multimodal?.isConfigured() ?? false,
+      channels: {
+        telegramConfigured: telegram?.isConfigured() ?? false,
+        whatsappConfigured: whatsapp?.isConfigured() ?? false,
+      },
+      billing: billing?.getStatus() ?? null,
+      mcpEndpoint: '/api/mcp',
       embeddingProvider: embedder.name,
       llm: router.getStatus(),
       timestamp: new Date().toISOString(),
@@ -105,6 +137,45 @@ export function createMetaRouter(deps: {
         '/api/users/{userId}/memories/{memoryId}': {
           patch: { summary: 'Edit a stored memory (re-embeds automatically and invalidates cache)' },
           delete: { summary: 'Soft-delete a user memory' },
+        },
+        '/api/users/{userId}/reminders': {
+          get: { summary: 'List active/past reminders and delivered notifications for user' },
+          post: { summary: 'Create and schedule a proactive reminder (one-time or recurring)' },
+        },
+        '/api/users/{userId}/reminders/{reminderId}/snooze': {
+          post: { summary: 'Snooze an active reminder by N minutes' },
+        },
+        '/api/users/{userId}/reminders/{reminderId}/complete': {
+          post: { summary: 'Mark a reminder as completed' },
+        },
+        '/api/media/analyze': {
+          post: { summary: 'Transcribe voice notes (Bengali/Banglish/English) or OCR images & PDFs' },
+        },
+        '/api/webhooks/telegram': {
+          post: { security: [], summary: 'Telegram Bot API incoming webhook (text, voice, photo, document)' },
+        },
+        '/api/webhooks/whatsapp': {
+          get: { security: [], summary: 'WhatsApp Cloud API webhook verification challenge' },
+          post: { security: [], summary: 'WhatsApp Cloud API incoming messages webhook' },
+        },
+        '/api/users/{userId}/channels/link': {
+          post: { summary: 'Link a Telegram or WhatsApp account to sync with this MemoChat user' },
+        },
+        '/api/users/{userId}/files': {
+          get: { summary: 'List original files stored in Cloudflare R2 Vault with presigned URLs' },
+          post: { summary: 'Upload file to Cloudflare R2 Vault with optional Gemini OCR/transcription' },
+        },
+        '/api/users/{userId}/ingest/url': {
+          post: { summary: 'Fetch, summarize, and save any Web URL or YouTube video into memory' },
+        },
+        '/api/mcp': {
+          post: { summary: 'MCP JSON-RPC 2.0 Server (connect Claude, ChatGPT, or coding agents)' },
+        },
+        '/api/billing/plans': {
+          get: { security: [], summary: 'List subscription plans (BDT/USD) and bKash/Stripe status' },
+        },
+        '/api/billing/checkout': {
+          post: { summary: 'Create bKash or Stripe checkout session for Pro Monthly / Yearly' },
         },
         '/api/metrics': {
           get: { security: [], summary: 'Prometheus text metrics endpoint' },

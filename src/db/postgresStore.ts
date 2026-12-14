@@ -1,19 +1,45 @@
 import crypto from 'node:crypto';
 import pg from 'pg';
 import {
+  BillingProvider,
+  ChannelLink,
   ChatMessage,
   Conversation,
+  FinanceTransaction,
+  GoogleCalendarConnection,
   MemoryAuditLog,
   MemoryCategory,
   MemoryEntity,
   MemoryStatus,
   MemoryType,
+  MessagingPlatform,
+  QuizQuestion,
+  Reminder,
+  ReminderRecurrence,
+  ReminderStatus,
+  StoredFile,
+  StudyQuiz,
+  SubscriptionPlan,
+  SubscriptionStatus,
+  TransactionType,
   UserMemory,
   UserProfile,
   UserRecord,
   UserRole,
+  UserSubscription,
 } from '../types/index.js';
-import { CreateMemoryInput, CreateUserInput, IMemoryStore, UpsertEntityInput } from './store.js';
+import {
+  CreateMemoryInput,
+  CreateQuizInput,
+  CreateReminderInput,
+  CreateStoredFileInput,
+  CreateTransactionInput,
+  CreateUserInput,
+  IMemoryStore,
+  UpsertChannelLinkInput,
+  UpsertEntityInput,
+  UpsertSubscriptionInput,
+} from './store.js';
 
 const { Pool } = pg;
 
@@ -519,5 +545,485 @@ export class PostgresPgVectorStore implements IMemoryStore {
       details: r.details ?? {},
       createdAt: new Date(r.created_at).toISOString(),
     }));
+  }
+
+  private mapReminderRow(r: Record<string, unknown>): Reminder {
+    return {
+      id: String(r.id),
+      userId: String(r.user_id),
+      title: String(r.title),
+      notes: String(r.notes ?? ''),
+      dueAt: new Date(String(r.due_at)).toISOString(),
+      timezone: String(r.timezone ?? 'Asia/Dhaka'),
+      recurrence: (r.recurrence ?? 'none') as ReminderRecurrence,
+      status: (r.status ?? 'pending') as ReminderStatus,
+      channel: (r.channel ?? 'web') as MessagingPlatform,
+      channelTarget: r.channel_target ? String(r.channel_target) : null,
+      followUpCount: Number(r.follow_up_count ?? 0),
+      lastSentAt: r.last_sent_at ? new Date(String(r.last_sent_at)).toISOString() : null,
+      googleEventId: r.google_event_id ? String(r.google_event_id) : null,
+      createdAt: new Date(String(r.created_at)).toISOString(),
+      updatedAt: new Date(String(r.updated_at)).toISOString(),
+    };
+  }
+
+  async createReminder(input: CreateReminderInput): Promise<Reminder> {
+    const { rows } = await this.pool.query(
+      `INSERT INTO user_reminders (user_id, title, notes, due_at, timezone, recurrence, channel, channel_target, google_event_id)
+       VALUES ($1, $2, $3, $4::timestamptz, $5, $6, $7, $8, $9)
+       RETURNING *`,
+      [
+        input.userId,
+        input.title.trim(),
+        (input.notes ?? '').trim(),
+        new Date(input.dueAt).toISOString(),
+        input.timezone ?? 'Asia/Dhaka',
+        input.recurrence ?? 'none',
+        input.channel ?? 'web',
+        input.channelTarget ?? null,
+        input.googleEventId ?? null,
+      ]
+    );
+    return this.mapReminderRow(rows[0]);
+  }
+
+  async getReminder(reminderId: string, userId?: string): Promise<Reminder | null> {
+    const { rows } = userId
+      ? await this.pool.query('SELECT * FROM user_reminders WHERE id = $1 AND user_id = $2', [
+          reminderId,
+          userId,
+        ])
+      : await this.pool.query('SELECT * FROM user_reminders WHERE id = $1', [reminderId]);
+    return rows[0] ? this.mapReminderRow(rows[0]) : null;
+  }
+
+  async getReminderByGoogleEventId(userId: string, googleEventId: string): Promise<Reminder | null> {
+    const { rows } = await this.pool.query(
+      'SELECT * FROM user_reminders WHERE user_id = $1 AND google_event_id = $2 LIMIT 1',
+      [userId, googleEventId]
+    );
+    return rows[0] ? this.mapReminderRow(rows[0]) : null;
+  }
+
+  async listReminders(userId: string, includeInactive = false): Promise<Reminder[]> {
+    const statuses = includeInactive
+      ? ['pending', 'snoozed', 'sent', 'completed', 'cancelled']
+      : ['pending', 'snoozed', 'sent'];
+    const { rows } = await this.pool.query(
+      `SELECT * FROM user_reminders
+       WHERE user_id = $1 AND status = ANY($2::text[])
+       ORDER BY due_at ASC`,
+      [userId, statuses]
+    );
+    return rows.map((r) => this.mapReminderRow(r));
+  }
+
+  async listDueReminders(beforeIso: string): Promise<Reminder[]> {
+    const { rows } = await this.pool.query(
+      `SELECT * FROM user_reminders
+       WHERE status IN ('pending', 'snoozed') AND due_at <= $1::timestamptz
+       ORDER BY due_at ASC
+       LIMIT 100`,
+      [beforeIso]
+    );
+    return rows.map((r) => this.mapReminderRow(r));
+  }
+
+  async updateReminder(
+    reminderId: string,
+    userId: string,
+    updates: {
+      title?: string;
+      notes?: string;
+      dueAt?: string;
+      recurrence?: ReminderRecurrence;
+      status?: ReminderStatus;
+      followUpCount?: number;
+      lastSentAt?: string | null;
+      googleEventId?: string | null;
+    }
+  ): Promise<Reminder | null> {
+    const { rows } = await this.pool.query(
+      `UPDATE user_reminders
+       SET title = COALESCE($1, title),
+           notes = COALESCE($2, notes),
+           due_at = COALESCE($3::timestamptz, due_at),
+           recurrence = COALESCE($4, recurrence),
+           status = COALESCE($5, status),
+           follow_up_count = COALESCE($6, follow_up_count),
+           last_sent_at = CASE WHEN $7::boolean THEN $8::timestamptz ELSE last_sent_at END,
+           google_event_id = CASE WHEN $9::boolean THEN $10 ELSE google_event_id END,
+           updated_at = NOW()
+       WHERE id = $11 AND user_id = $12
+       RETURNING *`,
+      [
+        updates.title?.trim() ?? null,
+        updates.notes?.trim() ?? null,
+        updates.dueAt ? new Date(updates.dueAt).toISOString() : null,
+        updates.recurrence ?? null,
+        updates.status ?? null,
+        updates.followUpCount ?? null,
+        updates.lastSentAt !== undefined,
+        updates.lastSentAt ?? null,
+        updates.googleEventId !== undefined,
+        updates.googleEventId ?? null,
+        reminderId,
+        userId,
+      ]
+    );
+    return rows[0] ? this.mapReminderRow(rows[0]) : null;
+  }
+
+  async upsertChannelLink(input: UpsertChannelLinkInput): Promise<ChannelLink> {
+    const { rows } = await this.pool.query(
+      `INSERT INTO channel_links (user_id, platform, external_id, display_name)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (platform, external_id)
+       DO UPDATE SET user_id = EXCLUDED.user_id,
+                     display_name = COALESCE(NULLIF(EXCLUDED.display_name, ''), channel_links.display_name),
+                     updated_at = NOW()
+       RETURNING *`,
+      [input.userId, input.platform, input.externalId.trim(), input.displayName ?? '']
+    );
+    const r = rows[0];
+    return {
+      id: r.id,
+      userId: r.user_id,
+      platform: r.platform,
+      externalId: r.external_id,
+      displayName: r.display_name ?? '',
+      createdAt: new Date(r.created_at).toISOString(),
+      updatedAt: new Date(r.updated_at).toISOString(),
+    };
+  }
+
+  async getChannelLink(
+    platform: 'telegram' | 'whatsapp',
+    externalId: string
+  ): Promise<ChannelLink | null> {
+    const { rows } = await this.pool.query(
+      'SELECT * FROM channel_links WHERE platform = $1 AND external_id = $2',
+      [platform, externalId.trim()]
+    );
+    const r = rows[0];
+    if (!r) return null;
+    return {
+      id: r.id,
+      userId: r.user_id,
+      platform: r.platform,
+      externalId: r.external_id,
+      displayName: r.display_name ?? '',
+      createdAt: new Date(r.created_at).toISOString(),
+      updatedAt: new Date(r.updated_at).toISOString(),
+    };
+  }
+
+  async listChannelLinks(userId: string): Promise<ChannelLink[]> {
+    const { rows } = await this.pool.query(
+      'SELECT * FROM channel_links WHERE user_id = $1 ORDER BY updated_at DESC',
+      [userId]
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      userId: r.user_id,
+      platform: r.platform,
+      externalId: r.external_id,
+      displayName: r.display_name ?? '',
+      createdAt: new Date(r.created_at).toISOString(),
+      updatedAt: new Date(r.updated_at).toISOString(),
+    }));
+  }
+
+  private mapFileRow(r: Record<string, unknown>): StoredFile {
+    return {
+      id: String(r.id),
+      userId: String(r.user_id),
+      filename: String(r.filename),
+      mimeType: String(r.mime_type),
+      kind: (r.kind ?? 'other') as StoredFile['kind'],
+      sizeBytes: Number(r.size_bytes ?? 0),
+      storageBackend: (r.storage_backend ?? 'cloudflare-r2') as StoredFile['storageBackend'],
+      objectKey: String(r.object_key),
+      extractedSummary: String(r.extracted_summary ?? ''),
+      createdAt: new Date(String(r.created_at)).toISOString(),
+    };
+  }
+
+  async createStoredFile(input: CreateStoredFileInput): Promise<StoredFile> {
+    const id = input.id ?? crypto.randomUUID();
+    const { rows } = await this.pool.query(
+      `INSERT INTO user_files (id, user_id, filename, mime_type, kind, size_bytes, storage_backend, object_key, extracted_summary)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       RETURNING *`,
+      [
+        id,
+        input.userId,
+        input.filename,
+        input.mimeType,
+        input.kind,
+        input.sizeBytes,
+        input.storageBackend,
+        input.objectKey,
+        input.extractedSummary ?? '',
+      ]
+    );
+    return this.mapFileRow(rows[0]);
+  }
+
+  async getStoredFile(fileId: string, userId: string): Promise<StoredFile | null> {
+    const { rows } = await this.pool.query(
+      'SELECT * FROM user_files WHERE id = $1 AND user_id = $2',
+      [fileId, userId]
+    );
+    return rows[0] ? this.mapFileRow(rows[0]) : null;
+  }
+
+  async listStoredFiles(userId: string): Promise<StoredFile[]> {
+    const { rows } = await this.pool.query(
+      'SELECT * FROM user_files WHERE user_id = $1 ORDER BY created_at DESC',
+      [userId]
+    );
+    return rows.map((r) => this.mapFileRow(r));
+  }
+
+  async deleteStoredFile(fileId: string, userId: string): Promise<boolean> {
+    const { rowCount } = await this.pool.query(
+      'DELETE FROM user_files WHERE id = $1 AND user_id = $2',
+      [fileId, userId]
+    );
+    return (rowCount ?? 0) > 0;
+  }
+
+  async getSubscription(userId: string): Promise<UserSubscription> {
+    const { rows } = await this.pool.query(
+      'SELECT * FROM user_subscriptions WHERE user_id = $1',
+      [userId]
+    );
+    const r = rows[0];
+    if (!r) {
+      return {
+        userId,
+        plan: 'free',
+        status: 'active',
+        provider: 'none',
+        providerRef: null,
+        currentPeriodEnd: null,
+        updatedAt: new Date().toISOString(),
+      };
+    }
+    return {
+      userId: r.user_id,
+      plan: r.plan as SubscriptionPlan,
+      status: r.status as SubscriptionStatus,
+      provider: r.provider as BillingProvider,
+      providerRef: r.provider_ref ?? null,
+      currentPeriodEnd: r.current_period_end ? new Date(r.current_period_end).toISOString() : null,
+      updatedAt: new Date(r.updated_at).toISOString(),
+    };
+  }
+
+  async upsertSubscription(input: UpsertSubscriptionInput): Promise<UserSubscription> {
+    const { rows } = await this.pool.query(
+      `INSERT INTO user_subscriptions (user_id, plan, status, provider, provider_ref, current_period_end, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6::timestamptz, NOW())
+       ON CONFLICT (user_id)
+       DO UPDATE SET plan = EXCLUDED.plan,
+                     status = EXCLUDED.status,
+                     provider = EXCLUDED.provider,
+                     provider_ref = COALESCE(EXCLUDED.provider_ref, user_subscriptions.provider_ref),
+                     current_period_end = COALESCE(EXCLUDED.current_period_end, user_subscriptions.current_period_end),
+                     updated_at = NOW()
+       RETURNING *`,
+      [
+        input.userId,
+        input.plan,
+        input.status,
+        input.provider,
+        input.providerRef ?? null,
+        input.currentPeriodEnd ?? null,
+      ]
+    );
+    const r = rows[0];
+    return {
+      userId: r.user_id,
+      plan: r.plan as SubscriptionPlan,
+      status: r.status as SubscriptionStatus,
+      provider: r.provider as BillingProvider,
+      providerRef: r.provider_ref ?? null,
+      currentPeriodEnd: r.current_period_end ? new Date(r.current_period_end).toISOString() : null,
+      updatedAt: new Date(r.updated_at).toISOString(),
+    };
+  }
+
+  async getGoogleCalendarConnection(userId: string): Promise<GoogleCalendarConnection | null> {
+    const { rows } = await this.pool.query(
+      'SELECT * FROM google_calendar_connections WHERE user_id = $1',
+      [userId]
+    );
+    const r = rows[0];
+    if (!r) return null;
+    return {
+      userId: r.user_id,
+      googleEmail: r.google_email ?? '',
+      accessToken: r.access_token,
+      refreshToken: r.refresh_token ?? '',
+      expiresAt: new Date(r.expires_at).toISOString(),
+      calendarId: r.calendar_id ?? 'primary',
+      lastSyncedAt: r.last_synced_at ? new Date(r.last_synced_at).toISOString() : null,
+      updatedAt: new Date(r.updated_at).toISOString(),
+    };
+  }
+
+  async upsertGoogleCalendarConnection(
+    conn: Omit<GoogleCalendarConnection, 'updatedAt'>
+  ): Promise<GoogleCalendarConnection> {
+    const { rows } = await this.pool.query(
+      `INSERT INTO google_calendar_connections (user_id, google_email, access_token, refresh_token, expires_at, calendar_id, last_synced_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5::timestamptz, $6, $7::timestamptz, NOW())
+       ON CONFLICT (user_id)
+       DO UPDATE SET google_email = COALESCE(NULLIF(EXCLUDED.google_email, ''), google_calendar_connections.google_email),
+                     access_token = EXCLUDED.access_token,
+                     refresh_token = COALESCE(NULLIF(EXCLUDED.refresh_token, ''), google_calendar_connections.refresh_token),
+                     expires_at = EXCLUDED.expires_at,
+                     calendar_id = EXCLUDED.calendar_id,
+                     last_synced_at = COALESCE(EXCLUDED.last_synced_at, google_calendar_connections.last_synced_at),
+                     updated_at = NOW()
+       RETURNING *`,
+      [
+        conn.userId,
+        conn.googleEmail,
+        conn.accessToken,
+        conn.refreshToken,
+        conn.expiresAt,
+        conn.calendarId || 'primary',
+        conn.lastSyncedAt ?? null,
+      ]
+    );
+    const r = rows[0];
+    return {
+      userId: r.user_id,
+      googleEmail: r.google_email ?? '',
+      accessToken: r.access_token,
+      refreshToken: r.refresh_token ?? '',
+      expiresAt: new Date(r.expires_at).toISOString(),
+      calendarId: r.calendar_id ?? 'primary',
+      lastSyncedAt: r.last_synced_at ? new Date(r.last_synced_at).toISOString() : null,
+      updatedAt: new Date(r.updated_at).toISOString(),
+    };
+  }
+
+  async deleteGoogleCalendarConnection(userId: string): Promise<boolean> {
+    const { rowCount } = await this.pool.query(
+      'DELETE FROM google_calendar_connections WHERE user_id = $1',
+      [userId]
+    );
+    return (rowCount ?? 0) > 0;
+  }
+
+  private mapTransactionRow(r: Record<string, unknown>): FinanceTransaction {
+    return {
+      id: String(r.id),
+      userId: String(r.user_id),
+      type: r.type as TransactionType,
+      amount: Number(r.amount),
+      currency: String(r.currency ?? 'BDT'),
+      category: String(r.category ?? 'other'),
+      counterparty: String(r.counterparty ?? ''),
+      note: String(r.note ?? ''),
+      occurredAt: new Date(String(r.occurred_at)).toISOString(),
+      createdAt: new Date(String(r.created_at)).toISOString(),
+    };
+  }
+
+  async createTransaction(input: CreateTransactionInput): Promise<FinanceTransaction> {
+    const { rows } = await this.pool.query(
+      `INSERT INTO user_transactions (user_id, type, amount, currency, category, counterparty, note, occurred_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE($8::timestamptz, NOW()))
+       RETURNING *`,
+      [
+        input.userId,
+        input.type,
+        Math.abs(Number(input.amount)),
+        (input.currency || 'BDT').toUpperCase(),
+        (input.category || 'other').toLowerCase(),
+        (input.counterparty || '').trim(),
+        (input.note || '').trim(),
+        input.occurredAt ?? null,
+      ]
+    );
+    return this.mapTransactionRow(rows[0]);
+  }
+
+  async listTransactions(userId: string, limit = 100): Promise<FinanceTransaction[]> {
+    const { rows } = await this.pool.query(
+      `SELECT * FROM user_transactions
+       WHERE user_id = $1
+       ORDER BY occurred_at DESC
+       LIMIT $2`,
+      [userId, limit]
+    );
+    return rows.map((r) => this.mapTransactionRow(r));
+  }
+
+  async deleteTransaction(transactionId: string, userId: string): Promise<boolean> {
+    const { rowCount } = await this.pool.query(
+      'DELETE FROM user_transactions WHERE id = $1 AND user_id = $2',
+      [transactionId, userId]
+    );
+    return (rowCount ?? 0) > 0;
+  }
+
+  private mapQuizRow(r: Record<string, unknown>): StudyQuiz {
+    const questions = Array.isArray(r.questions) ? (r.questions as QuizQuestion[]) : [];
+    return {
+      id: String(r.id),
+      userId: String(r.user_id),
+      topic: String(r.topic),
+      questions,
+      score: r.score === null || r.score === undefined ? null : Number(r.score),
+      totalQuestions: Number(r.total_questions ?? questions.length),
+      completedAt: r.completed_at ? new Date(String(r.completed_at)).toISOString() : null,
+      createdAt: new Date(String(r.created_at)).toISOString(),
+    };
+  }
+
+  async createQuiz(input: CreateQuizInput): Promise<StudyQuiz> {
+    const { rows } = await this.pool.query(
+      `INSERT INTO user_quizzes (user_id, topic, questions, total_questions)
+       VALUES ($1, $2, $3::jsonb, $4)
+       RETURNING *`,
+      [input.userId, input.topic.trim(), JSON.stringify(input.questions), input.questions.length]
+    );
+    return this.mapQuizRow(rows[0]);
+  }
+
+  async getQuiz(quizId: string, userId: string): Promise<StudyQuiz | null> {
+    const { rows } = await this.pool.query(
+      'SELECT * FROM user_quizzes WHERE id = $1 AND user_id = $2',
+      [quizId, userId]
+    );
+    return rows[0] ? this.mapQuizRow(rows[0]) : null;
+  }
+
+  async listQuizzes(userId: string, limit = 20): Promise<StudyQuiz[]> {
+    const { rows } = await this.pool.query(
+      `SELECT * FROM user_quizzes
+       WHERE user_id = $1
+       ORDER BY created_at DESC
+       LIMIT $2`,
+      [userId, limit]
+    );
+    return rows.map((r) => this.mapQuizRow(r));
+  }
+
+  async recordQuizScore(quizId: string, userId: string, score: number): Promise<StudyQuiz | null> {
+    const { rows } = await this.pool.query(
+      `UPDATE user_quizzes
+       SET score = $1, completed_at = NOW()
+       WHERE id = $2 AND user_id = $3
+       RETURNING *`,
+      [score, quizId, userId]
+    );
+    return rows[0] ? this.mapQuizRow(rows[0]) : null;
   }
 }

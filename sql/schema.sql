@@ -130,10 +130,124 @@ END $$;
 
 CREATE INDEX IF NOT EXISTS idx_memory_audit_user ON memory_audit_logs(user_id, created_at DESC);
 
+-- Proactive Reminders (one-time, recurring, snoozable, multi-channel)
+CREATE TABLE IF NOT EXISTS user_reminders (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  notes TEXT NOT NULL DEFAULT '',
+  due_at TIMESTAMPTZ NOT NULL,
+  timezone TEXT NOT NULL DEFAULT 'Asia/Dhaka',
+  recurrence TEXT NOT NULL DEFAULT 'none' CHECK (recurrence IN ('none', 'daily', 'weekly', 'monthly')),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'sent', 'snoozed', 'completed', 'cancelled')),
+  channel TEXT NOT NULL DEFAULT 'web' CHECK (channel IN ('web', 'telegram', 'whatsapp')),
+  channel_target TEXT,
+  follow_up_count INTEGER NOT NULL DEFAULT 0,
+  last_sent_at TIMESTAMPTZ,
+  google_event_id TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE user_reminders ADD COLUMN IF NOT EXISTS google_event_id TEXT;
+
+CREATE INDEX IF NOT EXISTS idx_user_reminders_user_due ON user_reminders(user_id, status, due_at ASC);
+CREATE INDEX IF NOT EXISTS idx_user_reminders_due_pending ON user_reminders(status, due_at ASC);
+
+-- Messaging Channel Links (Telegram / WhatsApp -> MemoChat User)
+CREATE TABLE IF NOT EXISTS channel_links (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  platform TEXT NOT NULL CHECK (platform IN ('telegram', 'whatsapp')),
+  external_id TEXT NOT NULL,
+  display_name TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE(platform, external_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_channel_links_user ON channel_links(user_id, platform);
+
+-- Cloudflare R2 / Vault Original Files (Prescriptions, Bills, PDFs, Voice Notes, Photos)
+CREATE TABLE IF NOT EXISTS user_files (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  filename TEXT NOT NULL,
+  mime_type TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'other' CHECK (kind IN ('audio', 'image', 'pdf', 'other')),
+  size_bytes INTEGER NOT NULL DEFAULT 0,
+  storage_backend TEXT NOT NULL DEFAULT 'cloudflare-r2' CHECK (storage_backend IN ('cloudflare-r2', 'local-vault')),
+  object_key TEXT NOT NULL,
+  extracted_summary TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_files_user ON user_files(user_id, created_at DESC);
+
+-- User Billing Subscriptions (bKash / Stripe)
+CREATE TABLE IF NOT EXISTS user_subscriptions (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  plan TEXT NOT NULL DEFAULT 'free' CHECK (plan IN ('free', 'pro_monthly', 'pro_yearly')),
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'cancelled', 'past_due')),
+  provider TEXT NOT NULL DEFAULT 'none' CHECK (provider IN ('none', 'bkash', 'stripe')),
+  provider_ref TEXT,
+  current_period_end TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Google Calendar 2-Way Sync OAuth Tokens
+CREATE TABLE IF NOT EXISTS google_calendar_connections (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  google_email TEXT NOT NULL DEFAULT '',
+  access_token TEXT NOT NULL,
+  refresh_token TEXT NOT NULL DEFAULT '',
+  expires_at TIMESTAMPTZ NOT NULL,
+  calendar_id TEXT NOT NULL DEFAULT 'primary',
+  last_synced_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Personal Finance & Expense Tracker (Expenses, Income, Lent, Borrowed)
+CREATE TABLE IF NOT EXISTS user_transactions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  type TEXT NOT NULL CHECK (type IN ('expense', 'income', 'lent', 'borrowed')),
+  amount DOUBLE PRECISION NOT NULL CHECK (amount > 0),
+  currency TEXT NOT NULL DEFAULT 'BDT',
+  category TEXT NOT NULL DEFAULT 'other',
+  counterparty TEXT NOT NULL DEFAULT '',
+  note TEXT NOT NULL DEFAULT '',
+  occurred_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_transactions_user ON user_transactions(user_id, occurred_at DESC);
+
+-- AI Study Quizzes Generated from Saved Memories & Notes
+CREATE TABLE IF NOT EXISTS user_quizzes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  topic TEXT NOT NULL,
+  questions JSONB NOT NULL DEFAULT '[]'::jsonb,
+  score INTEGER,
+  total_questions INTEGER NOT NULL DEFAULT 0,
+  completed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_quizzes_user ON user_quizzes(user_id, created_at DESC);
+
 -- GDPR / CCPA "Right to be Forgotten" atomic cryptographic/hard purge
 CREATE OR REPLACE FUNCTION purge_user_data(target_user_id TEXT)
 RETURNS VOID AS $$
 BEGIN
+  DELETE FROM user_quizzes WHERE user_id = target_user_id;
+  DELETE FROM user_transactions WHERE user_id = target_user_id;
+  DELETE FROM google_calendar_connections WHERE user_id = target_user_id;
+  DELETE FROM user_subscriptions WHERE user_id = target_user_id;
+  DELETE FROM user_files WHERE user_id = target_user_id;
+  DELETE FROM channel_links WHERE user_id = target_user_id;
+  DELETE FROM user_reminders WHERE user_id = target_user_id;
   DELETE FROM memory_entities WHERE user_id = target_user_id;
   DELETE FROM user_memories WHERE user_id = target_user_id;
   DELETE FROM memory_audit_logs WHERE user_id = target_user_id;

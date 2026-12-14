@@ -1,0 +1,96 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { config } from '../config.js';
+import { IMemoryStore } from '../db/store.js';
+import { requireAuth, requireTenantAccess } from '../middleware/auth.js';
+import { ReminderSchedulerService } from '../reminders/scheduler.js';
+
+const CreateReminderSchema = z.object({
+  title: z.string().min(2).max(200),
+  notes: z.string().max(400).optional().default(''),
+  dueAt: z.string().refine((val) => !Number.isNaN(Date.parse(val)), {
+    message: 'dueAt must be a valid ISO-8601 date/time string',
+  }),
+  timezone: z.string().optional().default(config.DEFAULT_TIMEZONE),
+  recurrence: z.enum(['none', 'daily', 'weekly', 'monthly']).optional().default('none'),
+  channel: z.enum(['web', 'telegram', 'whatsapp']).optional().default('web'),
+  channelTarget: z.string().nullable().optional(),
+});
+
+const SnoozeSchema = z.object({
+  minutes: z.number().min(1).max(10_080).default(60),
+});
+
+export function createRemindersRouter(deps: {
+  store: IMemoryStore;
+  scheduler: ReminderSchedulerService;
+}) {
+  const api = Router();
+  const { store, scheduler } = deps;
+
+  api.get('/users/:userId/reminders', requireAuth, requireTenantAccess, async (req, res) => {
+    const includeInactive = req.query.includeInactive === 'true';
+    const reminders = await store.listReminders(req.params.userId, includeInactive);
+    const notifications = scheduler.getDeliveredNotifications(req.params.userId);
+    res.json({
+      reminders,
+      notifications,
+      scheduler: scheduler.getTelemetry(),
+    });
+  });
+
+  api.post('/users/:userId/reminders', requireAuth, requireTenantAccess, async (req, res) => {
+    const parsed = CreateReminderSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Invalid reminder payload', details: parsed.error.flatten() });
+    }
+    const reminder = await scheduler.createAndSchedule({
+      userId: req.params.userId,
+      ...parsed.data,
+    });
+    return res.status(201).json({ reminder });
+  });
+
+  api.post(
+    '/users/:userId/reminders/:reminderId/snooze',
+    requireAuth,
+    requireTenantAccess,
+    async (req, res) => {
+      const parsed = SnoozeSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        return res.status(400).json({ error: 'Invalid snooze minutes' });
+      }
+      const updated = await scheduler.snoozeReminder(
+        req.params.reminderId,
+        req.params.userId,
+        parsed.data.minutes
+      );
+      if (!updated) return res.status(404).json({ error: 'Reminder not found' });
+      return res.json({ reminder: updated });
+    }
+  );
+
+  api.post(
+    '/users/:userId/reminders/:reminderId/complete',
+    requireAuth,
+    requireTenantAccess,
+    async (req, res) => {
+      const updated = await scheduler.completeReminder(req.params.reminderId, req.params.userId);
+      if (!updated) return res.status(404).json({ error: 'Reminder not found' });
+      return res.json({ reminder: updated });
+    }
+  );
+
+  api.delete(
+    '/users/:userId/reminders/:reminderId',
+    requireAuth,
+    requireTenantAccess,
+    async (req, res) => {
+      const updated = await scheduler.cancelReminder(req.params.reminderId, req.params.userId);
+      if (!updated) return res.status(404).json({ error: 'Reminder not found' });
+      return res.json({ cancelled: true, reminder: updated });
+    }
+  );
+
+  return api;
+}

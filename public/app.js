@@ -1,4 +1,10 @@
 const TOKEN_KEY = 'memochat_jwt_token';
+const THEME_KEY = 'memochat_theme';
+
+let mediaRecorder = null;
+let recordedChunks = [];
+let recTimerInterval = null;
+let recSeconds = 0;
 
 const state = {
   token: localStorage.getItem(TOKEN_KEY) || '',
@@ -10,6 +16,14 @@ const state = {
   memories: [],
   entities: [],
   auditLogs: [],
+  reminders: [],
+  files: [],
+  channels: [],
+  subscription: null,
+  transactions: [],
+  quizzes: [],
+  activeQuiz: null,
+  pendingAttachment: null,
   authMode: 'login',
   sending: false,
 };
@@ -97,7 +111,16 @@ async function enterWorkspace() {
   $('userEmail').textContent = state.user.email;
   $('userAvatar').textContent = (state.user.name || 'U').slice(0, 1).toUpperCase();
 
-  await Promise.all([loadHealth(), loadConversations(), loadMemories()]);
+  await Promise.all([
+    loadHealth(),
+    loadConversations(),
+    loadMemories(),
+    loadReminders(),
+    loadFiles(),
+    loadFinance(),
+    loadQuizzes(),
+    loadHub(),
+  ]);
 }
 
 async function loadHealth() {
@@ -150,6 +173,7 @@ function renderConversations() {
 async function selectConversation(conversationId) {
   state.activeConversationId = conversationId;
   renderConversations();
+  closeAllDrawers();
   const data = await apiFetch(`/api/users/${state.user.id}/conversations/${conversationId}/messages`);
   $('activeConvTitle').textContent = data.conversation.title;
   state.messages = data.messages || [];
@@ -174,10 +198,17 @@ function renderMessages() {
     container.innerHTML = `
       <div class="empty-chat">
         <img src="/logo.jpeg" alt="MemoChat" class="empty-logo" />
-        <h3>Start a Persistent Memory Conversation</h3>
-        <p>Every message is grounded in your personal vector memories and structured knowledge graph, then processed asynchronously in the background.</p>
+        <h3>Welcome to Your AI Second Brain</h3>
+        <p>Chat in English, বাংলা, or Banglish — or tap a quick starter below to try memories, reminders, expenses, or voice notes.</p>
+        <div class="quick-prompts">
+          <button type="button" class="prompt-chip" data-prompt="Kalke shokal 8 tay amar exam mone korai dio">⏰ Kalke shokal 8 tay exam mone korai dio</button>
+          <button type="button" class="prompt-chip" data-prompt="Aaj lunch e 350 taka khoroch holo ar Rahim ke 1500 tk dhar dilam">💰 Lunch 350 tk &amp; Rahim ke 1500 tk dhar</button>
+          <button type="button" class="prompt-chip" data-prompt="Amar peanut allergy ache ar ami Dhaka te thaki">🧠 Save my location &amp; allergy</button>
+          <button type="button" class="prompt-chip" data-prompt="What do you remember about me so far?">✨ What do you remember about me?</button>
+        </div>
       </div>
     `;
+    bindQuickPromptChips();
     return;
   }
   container.innerHTML = '';
@@ -206,13 +237,17 @@ async function handleChatSubmit(e) {
   if (state.sending) return;
   const input = $('chatInput');
   const message = input.value.trim();
-  if (!message) return;
+  const attachment = state.pendingAttachment;
+  if (!message && !attachment) return;
 
   input.value = '';
+  state.pendingAttachment = null;
+  renderPendingAttachment();
   state.sending = true;
   $('sendBtn').disabled = true;
 
-  state.messages.push({ role: 'user', content: message });
+  const displayMsg = attachment ? `${message ? message + '\n' : ''}[Attached: ${attachment.filename}]` : message;
+  state.messages.push({ role: 'user', content: displayMsg });
   const assistantDraft = { role: 'assistant', content: 'Thinking...', retrievedMemoryIds: [] };
   state.messages.push(assistantDraft);
   renderMessages();
@@ -227,6 +262,7 @@ async function handleChatSubmit(e) {
       body: JSON.stringify({
         conversationId: state.activeConversationId || undefined,
         message,
+        attachments: attachment ? [attachment] : [],
         provider: state.provider,
         stream: true,
       }),
@@ -276,6 +312,9 @@ async function handleChatSubmit(e) {
           await loadConversations();
           setTimeout(() => {
             loadMemories();
+            loadReminders();
+            loadFiles();
+            loadFinance();
             loadHealth();
           }, 1200);
         } else if (eventName === 'error') {
@@ -458,13 +497,588 @@ document.querySelectorAll('.seg-btn').forEach((btn) => {
   });
 });
 
+function renderPendingAttachment() {
+  const bar = $('pendingAttachmentBar');
+  if (!state.pendingAttachment) {
+    bar.classList.add('hidden');
+    bar.innerHTML = '';
+    return;
+  }
+  bar.classList.remove('hidden');
+  bar.innerHTML = `
+    <span>📎 ${escapeHtml(state.pendingAttachment.filename)} (${escapeHtml(state.pendingAttachment.mimeType)})</span>
+    <button type="button" class="icon-action delete" id="clearAttachBtn">Remove</button>
+  `;
+  $('clearAttachBtn').addEventListener('click', () => {
+    state.pendingAttachment = null;
+    renderPendingAttachment();
+  });
+}
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      const base64 = result.includes(',') ? result.split(',')[1] : result;
+      resolve(base64);
+    };
+    reader.onerror = () => reject(new Error('Failed to read file'));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function loadReminders() {
+  if (!state.user) return;
+  try {
+    const data = await apiFetch(`/api/users/${state.user.id}/reminders`);
+    state.reminders = data.reminders || [];
+    $('remCount').textContent = String(state.reminders.length);
+    renderReminders();
+  } catch {
+    // ignore
+  }
+}
+
+function renderReminders() {
+  const list = $('remindersList');
+  if (!list) return;
+  if (state.reminders.length === 0) {
+    list.innerHTML = `<div class="empty-list">No active reminders. Add one above or ask in chat (e.g. "Kalke shokal 8 tay exam").</div>`;
+    return;
+  }
+  list.innerHTML = '';
+  for (const r of state.reminders) {
+    const card = document.createElement('div');
+    card.className = 'mem-card';
+    card.innerHTML = `
+      <div class="mem-card-top">
+        <div class="tag-row">
+          <span class="tag tag-green">${escapeHtml(r.status)}</span>
+          ${r.recurrence !== 'none' ? `<span class="tag tag-gold">🔁 ${escapeHtml(r.recurrence)}</span>` : ''}
+        </div>
+        <span style="font-size:0.72rem;color:var(--ink-muted)">${new Date(r.dueAt).toLocaleString()}</span>
+      </div>
+      <div class="mem-content">${escapeHtml(r.title)}</div>
+      <div class="mem-footer">
+        <span>via ${escapeHtml(r.channel)}</span>
+        <div class="mem-actions">
+          <button class="icon-action" data-snooze="${r.id}" type="button">Snooze 1h</button>
+          <button class="icon-action" data-done="${r.id}" type="button">Done</button>
+          <button class="icon-action delete" data-cancel="${r.id}" type="button">Cancel</button>
+        </div>
+      </div>
+    `;
+    card.querySelector('[data-snooze]').addEventListener('click', async () => {
+      await apiFetch(`/api/users/${state.user.id}/reminders/${r.id}/snooze`, {
+        method: 'POST',
+        body: JSON.stringify({ minutes: 60 }),
+      });
+      showToast('Reminder snoozed 1 hour');
+      await loadReminders();
+    });
+    card.querySelector('[data-done]').addEventListener('click', async () => {
+      await apiFetch(`/api/users/${state.user.id}/reminders/${r.id}/complete`, { method: 'POST' });
+      showToast('Reminder completed');
+      await loadReminders();
+    });
+    card.querySelector('[data-cancel]').addEventListener('click', async () => {
+      await apiFetch(`/api/users/${state.user.id}/reminders/${r.id}`, { method: 'DELETE' });
+      showToast('Reminder cancelled');
+      await loadReminders();
+    });
+    list.appendChild(card);
+  }
+}
+
+async function loadFiles() {
+  if (!state.user) return;
+  try {
+    const data = await apiFetch(`/api/users/${state.user.id}/files`);
+    state.files = data.files || [];
+    $('fileCount').textContent = String(state.files.length);
+    if ($('vaultBackendBadge') && data.vault) {
+      $('vaultBackendBadge').textContent =
+        data.vault.backend === 'cloudflare-r2' ? `Cloudflare R2 (${data.vault.bucket})` : 'Local Vault (R2 Ready)';
+    }
+    renderFiles();
+  } catch {
+    // ignore
+  }
+}
+
+function renderFiles() {
+  const list = $('filesList');
+  if (!list) return;
+  if (state.files.length === 0) {
+    list.innerHTML = `<div class="empty-list">No files in Vault yet. Upload prescriptions, bills, PDFs, or voice notes.</div>`;
+    return;
+  }
+  list.innerHTML = '';
+  for (const f of state.files) {
+    const card = document.createElement('div');
+    card.className = 'mem-card';
+    const sizeKb = Math.max(1, Math.round((f.sizeBytes || 0) / 1024));
+    card.innerHTML = `
+      <div class="mem-card-top">
+        <div class="tag-row">
+          <span class="tag tag-green">${escapeHtml(f.kind)}</span>
+          <span class="tag tag-gold">${escapeHtml(f.storageBackend)}</span>
+        </div>
+        <span style="font-size:0.72rem;color:var(--ink-muted)">${sizeKb} KB</span>
+      </div>
+      <div class="mem-content"><strong>${escapeHtml(f.filename)}</strong>${f.extractedSummary ? `<div style="margin-top:4px;font-size:0.8rem;color:var(--ink-secondary)">${escapeHtml(f.extractedSummary.slice(0, 160))}</div>` : ''}</div>
+      <div class="mem-footer">
+        <span>${new Date(f.createdAt).toLocaleDateString()}</span>
+        <div class="mem-actions">
+          <button class="icon-action" data-download="${f.id}" type="button">Open</button>
+          <button class="icon-action delete" data-delfile="${f.id}" type="button">Delete</button>
+        </div>
+      </div>
+    `;
+    card.querySelector('[data-download]').addEventListener('click', () => {
+      if (f.downloadUrl && f.downloadUrl.startsWith('http')) {
+        window.open(f.downloadUrl, '_blank', 'noreferrer');
+      } else {
+        fetch(f.downloadUrl, { headers: { Authorization: `Bearer ${state.token}` } })
+          .then((r) => r.blob())
+          .then((blob) => {
+            const url = URL.createObjectURL(blob);
+            window.open(url, '_blank');
+          })
+          .catch(() => showToast('Download failed'));
+      }
+    });
+    card.querySelector('[data-delfile]').addEventListener('click', async () => {
+      await apiFetch(`/api/users/${state.user.id}/files/${f.id}`, { method: 'DELETE' });
+      showToast('File deleted from vault');
+      await loadFiles();
+    });
+    list.appendChild(card);
+  }
+}
+
+async function loadHub() {
+  if (!state.user) return;
+  try {
+    const [chData, subData, calData] = await Promise.all([
+      apiFetch(`/api/users/${state.user.id}/channels`),
+      apiFetch(`/api/users/${state.user.id}/subscription`),
+      apiFetch(`/api/users/${state.user.id}/calendar/status`),
+    ]);
+    state.channels = chData.channels || [];
+    state.subscription = subData.subscription || null;
+    if ($('mcpEndpointCode')) {
+      $('mcpEndpointCode').textContent = `${window.location.origin}/api/mcp`;
+    }
+    if ($('currentPlanBadge') && state.subscription) {
+      $('currentPlanBadge').textContent = state.subscription.plan.toUpperCase();
+    }
+    if ($('gcalStatusBadge') && calData) {
+      $('gcalStatusBadge').textContent = calData.connected ? 'Connected' : 'Not Connected';
+      $('gcalStatusBadge').className = `tag ${calData.connected ? 'tag-green' : 'tag-gold'}`;
+      $('gcalStatusText').textContent = calData.connected
+        ? `Synced with ${calData.googleEmail || 'Google Calendar'}${calData.lastSyncedAt ? ` (last: ${new Date(calData.lastSyncedAt).toLocaleTimeString()})` : ''}`
+        : 'Sync MemoChat reminders & Google Calendar events both ways automatically.';
+      $('gcalConnectBtn').classList.toggle('hidden', Boolean(calData.connected));
+      $('gcalSyncBtn').classList.toggle('hidden', !calData.connected);
+      $('gcalDisconnectBtn').classList.toggle('hidden', !calData.connected);
+    }
+    renderChannels();
+  } catch {
+    // ignore
+  }
+}
+
+function renderChannels() {
+  const list = $('channelsList');
+  if (!list) return;
+  if (state.channels.length === 0) {
+    list.innerHTML = `<div class="empty-list" style="padding:8px;">No messaging channels linked yet.</div>`;
+    return;
+  }
+  list.innerHTML = state.channels
+    .map(
+      (c) =>
+        `<div class="mem-footer"><span><strong>${escapeHtml(c.platform)}</strong>: ${escapeHtml(c.externalId)}</span><span>Synced</span></div>`
+    )
+    .join('');
+}
+
+async function loadFinance() {
+  if (!state.user) return;
+  try {
+    const data = await apiFetch(`/api/users/${state.user.id}/finance`);
+    state.transactions = data.transactions || [];
+    const s = data.summary || {
+      currency: 'BDT',
+      totalExpense: 0,
+      totalIncome: 0,
+      netBalance: 0,
+      totalLent: 0,
+      totalBorrowed: 0,
+    };
+    const sym = s.currency === 'BDT' ? '৳' : `${s.currency} `;
+    if ($('finNetBadge')) $('finNetBadge').textContent = `Net ${sym}${s.netBalance}`;
+    if ($('finExpText')) $('finExpText').textContent = `Expense: ${sym}${s.totalExpense}`;
+    if ($('finIncText')) $('finIncText').textContent = `Income: ${sym}${s.totalIncome}`;
+    if ($('finLentText')) $('finLentText').textContent = `Lent: ${sym}${s.totalLent}`;
+    if ($('finBorText')) $('finBorText').textContent = `Borrowed: ${sym}${s.totalBorrowed}`;
+    renderFinance();
+  } catch {
+    // ignore
+  }
+}
+
+function renderFinance() {
+  const list = $('financeList');
+  if (!list) return;
+  if (state.transactions.length === 0) {
+    list.innerHTML = `<div class="empty-list">No transactions yet. Log above or chat e.g. "Lunch e 350 taka khoroch holo".</div>`;
+    return;
+  }
+  list.innerHTML = '';
+  for (const tx of state.transactions) {
+    const card = document.createElement('div');
+    card.className = 'mem-card';
+    const sym = tx.currency === 'BDT' ? '৳' : `${tx.currency} `;
+    card.innerHTML = `
+      <div class="mem-card-top">
+        <div class="tag-row">
+          <span class="tag ${tx.type === 'income' ? 'tag-green' : 'tag-gold'}">${escapeHtml(tx.type)}</span>
+          <span class="tag tag-muted">${escapeHtml(tx.category)}</span>
+        </div>
+        <strong>${sym}${Number(tx.amount).toLocaleString()}</strong>
+      </div>
+      <div class="mem-content">${escapeHtml(tx.note || tx.counterparty || 'Transaction')}${tx.counterparty ? ` <span style="color:var(--ink-muted)">(${escapeHtml(tx.counterparty)})</span>` : ''}</div>
+      <div class="mem-footer">
+        <span>${new Date(tx.occurredAt).toLocaleDateString()}</span>
+        <button class="icon-action delete" type="button">Delete</button>
+      </div>
+    `;
+    card.querySelector('button').addEventListener('click', async () => {
+      await apiFetch(`/api/users/${state.user.id}/finance/${tx.id}`, { method: 'DELETE' });
+      showToast('Transaction deleted');
+      await loadFinance();
+    });
+    list.appendChild(card);
+  }
+}
+
+async function loadQuizzes() {
+  if (!state.user) return;
+  try {
+    const data = await apiFetch(`/api/users/${state.user.id}/quizzes`);
+    state.quizzes = data.quizzes || [];
+    renderQuizzes();
+  } catch {
+    // ignore
+  }
+}
+
+function renderActiveQuiz(quiz, submission = null) {
+  const box = $('activeQuizBox');
+  if (!box) return;
+  if (!quiz) {
+    box.innerHTML = '';
+    return;
+  }
+  box.innerHTML = `
+    <div class="mem-card">
+      <div class="mem-card-top">
+        <strong>📝 ${escapeHtml(quiz.topic)}</strong>
+        ${submission ? `<span class="tag tag-green">${submission.score}/${submission.totalQuestions} (${submission.percentage}%)</span>` : `<span class="tag tag-gold">${quiz.questions.length} Qs</span>`}
+      </div>
+      <form id="quizTakeForm" style="margin-top:8px;display:flex;flex-direction:column;gap:10px;">
+        ${quiz.questions
+          .map((q, qi) => {
+            const br = submission?.breakdown?.[qi];
+            return `
+              <div style="border-top:1px solid var(--border-subtle);padding-top:8px;">
+                <div style="font-size:0.84rem;font-weight:600;margin-bottom:4px;">${qi + 1}. ${escapeHtml(q.question)}</div>
+                ${q.options
+                  .map(
+                    (opt, oi) => `
+                  <label style="display:block;font-size:0.8rem;margin:3px 0;cursor:pointer;">
+                    <input type="radio" name="q_${qi}" value="${oi}" ${br && br.selectedIndex === oi ? 'checked' : ''} />
+                    ${escapeHtml(opt)}
+                    ${br && oi === q.correctIndex ? ' ✅' : ''}
+                  </label>`
+                  )
+                  .join('')}
+                ${br ? `<div style="font-size:0.75rem;color:${br.isCorrect ? 'var(--green-primary)' : 'var(--danger)'};margin-top:4px;">${br.isCorrect ? 'Correct!' : 'Incorrect.'} ${escapeHtml(br.explanation)}</div>` : ''}
+              </div>
+            `;
+          })
+          .join('')}
+        ${!submission ? `<button type="submit" class="btn-primary btn-xs">Submit Answers</button>` : ''}
+      </form>
+    </div>
+  `;
+  const form = $('quizTakeForm');
+  if (form && !submission) {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const answers = quiz.questions.map((_, qi) => {
+        const checked = form.querySelector(`input[name="q_${qi}"]:checked`);
+        return checked ? Number(checked.value) : -1;
+      });
+      const res = await apiFetch(`/api/users/${state.user.id}/quizzes/${quiz.id}/submit`, {
+        method: 'POST',
+        body: JSON.stringify({ answers }),
+      });
+      showToast(`Quiz Score: ${res.score}/${res.totalQuestions} (${res.percentage}%)`);
+      renderActiveQuiz(res.quiz, res);
+      await loadQuizzes();
+    });
+  }
+}
+
+function renderQuizzes() {
+  const list = $('quizzesList');
+  if (!list) return;
+  if (state.quizzes.length === 0) {
+    list.innerHTML = `<div class="empty-list">No quizzes yet. Click "Generate Quiz" to practice from your saved notes!</div>`;
+    return;
+  }
+  list.innerHTML = '';
+  for (const q of state.quizzes) {
+    const card = document.createElement('div');
+    card.className = 'mem-card';
+    card.innerHTML = `
+      <div class="mem-card-top">
+        <strong>${escapeHtml(q.topic)}</strong>
+        <span class="tag ${q.score !== null ? 'tag-green' : 'tag-gold'}">${q.score !== null ? `${q.score}/${q.totalQuestions}` : `${q.totalQuestions} Qs`}</span>
+      </div>
+      <div class="mem-footer">
+        <span>${new Date(q.createdAt).toLocaleDateString()}</span>
+        <button class="icon-action" type="button">Take Quiz</button>
+      </div>
+    `;
+    card.querySelector('button').addEventListener('click', () => renderActiveQuiz(q));
+    list.appendChild(card);
+  }
+}
+
 document.querySelectorAll('.insp-tab').forEach((tab) => {
   tab.addEventListener('click', () => {
     const target = tab.dataset.tab;
     document.querySelectorAll('.insp-tab').forEach((t) => t.classList.toggle('active', t === tab));
     $('tabPanelMemories').classList.toggle('hidden', target !== 'memories');
+    $('tabPanelReminders').classList.toggle('hidden', target !== 'reminders');
+    $('tabPanelVault').classList.toggle('hidden', target !== 'vault');
+    $('tabPanelFinance').classList.toggle('hidden', target !== 'finance');
+    $('tabPanelQuiz').classList.toggle('hidden', target !== 'quiz');
     $('tabPanelEntities').classList.toggle('hidden', target !== 'entities');
+    $('tabPanelHub').classList.toggle('hidden', target !== 'hub');
     $('tabPanelAudit').classList.toggle('hidden', target !== 'audit');
+  });
+});
+
+$('addFinanceForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const amount = Number($('finAmount').value);
+  if (!amount || amount <= 0) return;
+  await apiFetch(`/api/users/${state.user.id}/finance`, {
+    method: 'POST',
+    body: JSON.stringify({
+      type: $('finType').value,
+      amount,
+      category: $('finCategory').value.trim() || 'other',
+      note: $('finNote').value.trim(),
+    }),
+  });
+  $('finAmount').value = '';
+  $('finNote').value = '';
+  showToast('Transaction logged');
+  await loadFinance();
+});
+
+$('generateQuizForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = $('generateQuizBtn');
+  btn.disabled = true;
+  try {
+    showToast('Generating AI Study Quiz from your notes...');
+    const res = await apiFetch(`/api/users/${state.user.id}/quizzes/generate`, {
+      method: 'POST',
+      body: JSON.stringify({
+        topic: $('quizTopicInput').value.trim(),
+        count: Number($('quizCountSelect').value) || 5,
+        provider: state.provider,
+      }),
+    });
+    renderActiveQuiz(res.quiz);
+    await loadQuizzes();
+    showToast('Quiz ready!');
+  } catch (err) {
+    showToast(err.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$('attachFileBtn').addEventListener('click', () => $('chatFileInput').click());
+$('chatFileInput').addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    const dataBase64 = await fileToBase64(file);
+    state.pendingAttachment = {
+      filename: file.name,
+      mimeType: file.type || 'application/octet-stream',
+      dataBase64,
+    };
+    renderPendingAttachment();
+  } catch (err) {
+    showToast(err.message);
+  }
+  e.target.value = '';
+});
+
+$('addReminderForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const title = $('remTitle').value.trim();
+  const dueLocal = $('remDueAt').value;
+  if (!title || !dueLocal) return;
+  try {
+    await apiFetch(`/api/users/${state.user.id}/reminders`, {
+      method: 'POST',
+      body: JSON.stringify({
+        title,
+        dueAt: new Date(dueLocal).toISOString(),
+        recurrence: $('remRecurrence').value,
+      }),
+    });
+    $('remTitle').value = '';
+    showToast('Proactive reminder scheduled');
+    await loadReminders();
+  } catch (err) {
+    showToast(err.message);
+  }
+});
+
+$('vaultUploadBtn').addEventListener('click', () => $('vaultFileInput').click());
+$('vaultFileInput').addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    showToast('Uploading to File Vault...');
+    const dataBase64 = await fileToBase64(file);
+    await apiFetch(`/api/users/${state.user.id}/files`, {
+      method: 'POST',
+      body: JSON.stringify({
+        filename: file.name,
+        mimeType: file.type || 'application/octet-stream',
+        dataBase64,
+        analyzeWithAI: true,
+        saveAsMemory: true,
+      }),
+    });
+    showToast(`Saved "${file.name}" to Vault`);
+    await Promise.all([loadFiles(), loadMemories()]);
+  } catch (err) {
+    showToast(err.message);
+  }
+  e.target.value = '';
+});
+
+$('ingestUrlForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const url = $('ingestUrlInput').value.trim();
+  const note = $('ingestUrlNote').value.trim();
+  if (!url) return;
+  try {
+    showToast('Ingesting URL / YouTube...');
+    await apiFetch(`/api/users/${state.user.id}/ingest/url`, {
+      method: 'POST',
+      body: JSON.stringify({ url, note, provider: state.provider }),
+    });
+    $('ingestUrlInput').value = '';
+    $('ingestUrlNote').value = '';
+    showToast('URL summarized & saved to Memory');
+    await loadMemories();
+  } catch (err) {
+    showToast(err.message);
+  }
+});
+
+$('linkChannelForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const platform = $('channelPlatform').value;
+  const externalId = $('channelExternalId').value.trim();
+  if (!externalId) return;
+  try {
+    await apiFetch(`/api/users/${state.user.id}/channels/link`, {
+      method: 'POST',
+      body: JSON.stringify({ platform, externalId }),
+    });
+    $('channelExternalId').value = '';
+    showToast(`Linked ${platform} account`);
+    await loadHub();
+  } catch (err) {
+    showToast(err.message);
+  }
+});
+
+$('copyMcpConfigBtn').addEventListener('click', async () => {
+  const cfg = JSON.stringify(
+    {
+      mcpServers: {
+        memochat: {
+          url: `${window.location.origin}/api/mcp`,
+          headers: { Authorization: `Bearer ${state.token}` },
+        },
+      },
+    },
+    null,
+    2
+  );
+  await navigator.clipboard.writeText(cfg).catch(() => undefined);
+  showToast('MCP client config copied to clipboard');
+});
+
+$('gcalConnectBtn').addEventListener('click', async () => {
+  try {
+    const res = await apiFetch(`/api/users/${state.user.id}/calendar/auth-url`);
+    if (res.authUrl) window.location.href = res.authUrl;
+  } catch (err) {
+    showToast(err.message);
+  }
+});
+
+$('gcalSyncBtn').addEventListener('click', async () => {
+  try {
+    showToast('Syncing Google Calendar...');
+    const res = await apiFetch(`/api/users/${state.user.id}/calendar/sync`, { method: 'POST' });
+    const s = res.sync;
+    showToast(`Synced: ${s.pushed} pushed, ${s.pulled} pulled, ${s.updated} updated`);
+    await Promise.all([loadReminders(), loadHub()]);
+  } catch (err) {
+    showToast(err.message);
+  }
+});
+
+$('gcalDisconnectBtn').addEventListener('click', async () => {
+  await apiFetch(`/api/users/${state.user.id}/calendar`, { method: 'DELETE' });
+  showToast('Google Calendar disconnected');
+  await loadHub();
+});
+
+document.querySelectorAll('[data-checkout]').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const [plan, provider] = btn.dataset.checkout.split(':');
+    try {
+      const res = await apiFetch('/api/billing/checkout', {
+        method: 'POST',
+        body: JSON.stringify({ plan, provider }),
+      });
+      if (res.checkout?.checkoutUrl) {
+        window.location.href = res.checkout.checkoutUrl;
+      }
+    } catch (err) {
+      showToast(err.message);
+    }
   });
 });
 
@@ -511,6 +1125,119 @@ $('gdprPurgeBtn').addEventListener('click', async () => {
   await apiFetch('/api/auth/me', { method: 'DELETE' });
   showToast('All user data permanently purged');
   signOut();
+});
+
+// Theme Toggle (Light / Dark)
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  localStorage.setItem(THEME_KEY, theme);
+  document.querySelectorAll('.theme-toggle-btn').forEach((btn) => {
+    btn.textContent = theme === 'dark' ? '☀️' : '🌙';
+  });
+}
+
+applyTheme(localStorage.getItem(THEME_KEY) || 'light');
+
+document.querySelectorAll('.theme-toggle-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+  });
+});
+
+// Mobile & Tablet Slide-Over Drawers
+function closeAllDrawers() {
+  $('leftSidebar')?.classList.remove('open');
+  $('rightInspector')?.classList.remove('open');
+  $('drawerBackdrop')?.classList.add('hidden');
+}
+
+$('openSidebarBtn')?.addEventListener('click', () => {
+  $('rightInspector')?.classList.remove('open');
+  $('leftSidebar')?.classList.add('open');
+  $('drawerBackdrop')?.classList.remove('hidden');
+});
+
+$('closeSidebarBtn')?.addEventListener('click', closeAllDrawers);
+
+$('openInspectorBtn')?.addEventListener('click', () => {
+  $('leftSidebar')?.classList.remove('open');
+  $('rightInspector')?.classList.add('open');
+  $('drawerBackdrop')?.classList.remove('hidden');
+});
+
+$('closeInspectorBtn')?.addEventListener('click', closeAllDrawers);
+$('drawerBackdrop')?.addEventListener('click', closeAllDrawers);
+
+// Quick-Start Banglish & English Prompt Chips
+function bindQuickPromptChips() {
+  document.querySelectorAll('.prompt-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const prompt = chip.dataset.prompt;
+      if (!prompt) return;
+      $('chatInput').value = prompt;
+      $('chatForm').requestSubmit();
+    });
+  });
+}
+bindQuickPromptChips();
+
+// Browser Voice Note Recorder (MediaRecorder API)
+$('voiceRecordBtn')?.addEventListener('click', async () => {
+  const btn = $('voiceRecordBtn');
+  if (mediaRecorder && mediaRecorder.state === 'recording') {
+    mediaRecorder.stop();
+    return;
+  }
+  if (!navigator.mediaDevices?.getUserMedia) {
+    showToast('Voice recording is not supported in this browser');
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+      ? 'audio/webm'
+      : 'audio/ogg';
+    recordedChunks = [];
+    mediaRecorder = new MediaRecorder(stream, { mimeType });
+
+    mediaRecorder.ondataavailable = (ev) => {
+      if (ev.data.size > 0) recordedChunks.push(ev.data);
+    };
+
+    mediaRecorder.onstop = async () => {
+      clearInterval(recTimerInterval);
+      stream.getTracks().forEach((t) => t.stop());
+      btn.classList.remove('recording');
+      btn.textContent = '🎤';
+
+      const blob = new Blob(recordedChunks, { type: mimeType });
+      if (blob.size < 200) return;
+      const ext = mimeType.includes('ogg') ? 'ogg' : 'webm';
+      const file = new File([blob], `voice-note-${Date.now()}.${ext}`, { type: mimeType });
+      const dataBase64 = await fileToBase64(file);
+      state.pendingAttachment = {
+        filename: file.name,
+        mimeType,
+        dataBase64,
+      };
+      renderPendingAttachment();
+      showToast('Voice note attached — press Send to transcribe!');
+    };
+
+    mediaRecorder.start();
+    recSeconds = 0;
+    btn.classList.add('recording');
+    btn.textContent = '⏹ 0:00';
+    recTimerInterval = setInterval(() => {
+      recSeconds++;
+      const m = Math.floor(recSeconds / 60);
+      const s = String(recSeconds % 60).padStart(2, '0');
+      btn.textContent = `⏹ ${m}:${s}`;
+    }, 1000);
+  } catch (err) {
+    showToast(err.message || 'Microphone access denied');
+  }
 });
 
 // Boot

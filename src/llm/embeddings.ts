@@ -9,20 +9,29 @@ export interface IEmbeddingProvider {
 }
 
 /**
- * Deterministic local 768-d hashed token/bigram embedding.
+ * Deterministic local 768-d hashed token/bigram/char-ngram embedding (Unicode-safe: English, Bengali, Banglish).
  * Used in unit tests or when GEMINI_API_KEY is not configured.
  */
 export function localDeterministicEmbedding(text: string, dim = EMBEDDING_DIM): number[] {
   const vec = new Array<number>(dim).fill(0);
-  const tokens = text
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
+  const normalized = text.normalize('NFC').toLowerCase();
+  const tokens = normalized
+    .replace(/[^\p{L}\p{N}\p{M}\s]/gu, ' ')
     .split(/\s+/)
     .filter((t) => t.length > 1);
 
   const features: string[] = [...tokens];
   for (let i = 0; i < tokens.length - 1; i++) {
     features.push(`${tokens[i]}_${tokens[i + 1]}`);
+  }
+  // Add character trigrams for morphological / Banglish / Bengali stem matching
+  for (const tok of tokens) {
+    const chars = Array.from(tok);
+    if (chars.length >= 4) {
+      for (let i = 0; i <= chars.length - 3; i++) {
+        features.push(`~${chars[i]}${chars[i + 1]}${chars[i + 2]}`);
+      }
+    }
   }
 
   for (const feat of features) {

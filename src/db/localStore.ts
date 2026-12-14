@@ -2,18 +2,38 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
+  ChannelLink,
   ChatMessage,
   Conversation,
+  FinanceTransaction,
+  GoogleCalendarConnection,
   MemoryAuditLog,
   MemoryCategory,
   MemoryEntity,
   MemoryStatus,
   MemoryType,
+  Reminder,
+  ReminderRecurrence,
+  ReminderStatus,
+  StoredFile,
+  StudyQuiz,
   UserMemory,
   UserProfile,
   UserRecord,
+  UserSubscription,
 } from '../types/index.js';
-import { CreateMemoryInput, CreateUserInput, IMemoryStore, UpsertEntityInput } from './store.js';
+import {
+  CreateMemoryInput,
+  CreateQuizInput,
+  CreateReminderInput,
+  CreateStoredFileInput,
+  CreateTransactionInput,
+  CreateUserInput,
+  IMemoryStore,
+  UpsertChannelLinkInput,
+  UpsertEntityInput,
+  UpsertSubscriptionInput,
+} from './store.js';
 
 interface StoreData {
   users: UserRecord[];
@@ -22,6 +42,13 @@ interface StoreData {
   memories: UserMemory[];
   entities: MemoryEntity[];
   auditLogs: MemoryAuditLog[];
+  reminders: Reminder[];
+  channelLinks: ChannelLink[];
+  files: StoredFile[];
+  subscriptions: UserSubscription[];
+  calendarConnections: GoogleCalendarConnection[];
+  transactions: FinanceTransaction[];
+  quizzes: StudyQuiz[];
 }
 
 function cosineSimilarity(a: number[], b: number[]): number {
@@ -53,6 +80,13 @@ export class LocalJsonVectorStore implements IMemoryStore {
     memories: [],
     entities: [],
     auditLogs: [],
+    reminders: [],
+    channelLinks: [],
+    files: [],
+    subscriptions: [],
+    calendarConnections: [],
+    transactions: [],
+    quizzes: [],
   };
 
   constructor(private filePath: string | null) {}
@@ -69,6 +103,13 @@ export class LocalJsonVectorStore implements IMemoryStore {
         memories: parsed.memories ?? [],
         entities: parsed.entities ?? [],
         auditLogs: parsed.auditLogs ?? [],
+        reminders: parsed.reminders ?? [],
+        channelLinks: parsed.channelLinks ?? [],
+        files: parsed.files ?? [],
+        subscriptions: parsed.subscriptions ?? [],
+        calendarConnections: parsed.calendarConnections ?? [],
+        transactions: parsed.transactions ?? [],
+        quizzes: parsed.quizzes ?? [],
       };
     } catch {
       await this.persist();
@@ -117,6 +158,13 @@ export class LocalJsonVectorStore implements IMemoryStore {
   async purgeUserData(userId: string): Promise<boolean> {
     const exists = this.data.users.some((u) => u.id === userId);
     if (!exists) return false;
+    this.data.quizzes = this.data.quizzes.filter((q) => q.userId !== userId);
+    this.data.transactions = this.data.transactions.filter((t) => t.userId !== userId);
+    this.data.calendarConnections = this.data.calendarConnections.filter((c) => c.userId !== userId);
+    this.data.subscriptions = this.data.subscriptions.filter((s) => s.userId !== userId);
+    this.data.files = this.data.files.filter((f) => f.userId !== userId);
+    this.data.channelLinks = this.data.channelLinks.filter((c) => c.userId !== userId);
+    this.data.reminders = this.data.reminders.filter((r) => r.userId !== userId);
     this.data.entities = this.data.entities.filter((e) => e.userId !== userId);
     this.data.memories = this.data.memories.filter((m) => m.userId !== userId);
     this.data.auditLogs = this.data.auditLogs.filter((a) => a.userId !== userId);
@@ -386,5 +434,312 @@ export class LocalJsonVectorStore implements IMemoryStore {
       .filter((l) => l.userId === userId)
       .slice(-limit)
       .reverse();
+  }
+
+  async createReminder(input: CreateReminderInput): Promise<Reminder> {
+    const now = new Date().toISOString();
+    const reminder: Reminder = {
+      id: crypto.randomUUID(),
+      userId: input.userId,
+      title: input.title.trim(),
+      notes: (input.notes ?? '').trim(),
+      dueAt: new Date(input.dueAt).toISOString(),
+      timezone: input.timezone ?? 'Asia/Dhaka',
+      recurrence: input.recurrence ?? 'none',
+      status: 'pending',
+      channel: input.channel ?? 'web',
+      channelTarget: input.channelTarget ?? null,
+      followUpCount: 0,
+      lastSentAt: null,
+      googleEventId: input.googleEventId ?? null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.data.reminders.push(reminder);
+    await this.persist();
+    return reminder;
+  }
+
+  async getReminder(reminderId: string, userId?: string): Promise<Reminder | null> {
+    return (
+      this.data.reminders.find(
+        (r) => r.id === reminderId && (userId === undefined || r.userId === userId)
+      ) ?? null
+    );
+  }
+
+  async getReminderByGoogleEventId(userId: string, googleEventId: string): Promise<Reminder | null> {
+    return (
+      this.data.reminders.find(
+        (r) => r.userId === userId && r.googleEventId === googleEventId
+      ) ?? null
+    );
+  }
+
+  async listReminders(userId: string, includeInactive = false): Promise<Reminder[]> {
+    const activeStatuses: ReminderStatus[] = ['pending', 'snoozed', 'sent'];
+    return this.data.reminders
+      .filter((r) => r.userId === userId && (includeInactive || activeStatuses.includes(r.status)))
+      .sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt));
+  }
+
+  async listDueReminders(beforeIso: string): Promise<Reminder[]> {
+    const cutoff = Date.parse(beforeIso);
+    return this.data.reminders
+      .filter(
+        (r) =>
+          (r.status === 'pending' || r.status === 'snoozed') &&
+          Date.parse(r.dueAt) <= cutoff
+      )
+      .sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt));
+  }
+
+  async updateReminder(
+    reminderId: string,
+    userId: string,
+    updates: {
+      title?: string;
+      notes?: string;
+      dueAt?: string;
+      recurrence?: ReminderRecurrence;
+      status?: ReminderStatus;
+      followUpCount?: number;
+      lastSentAt?: string | null;
+      googleEventId?: string | null;
+    }
+  ): Promise<Reminder | null> {
+    const rem = this.data.reminders.find((r) => r.id === reminderId && r.userId === userId);
+    if (!rem) return null;
+    if (updates.title !== undefined) rem.title = updates.title.trim();
+    if (updates.notes !== undefined) rem.notes = updates.notes.trim();
+    if (updates.dueAt !== undefined) rem.dueAt = new Date(updates.dueAt).toISOString();
+    if (updates.recurrence !== undefined) rem.recurrence = updates.recurrence;
+    if (updates.status !== undefined) rem.status = updates.status;
+    if (updates.followUpCount !== undefined) rem.followUpCount = updates.followUpCount;
+    if (updates.lastSentAt !== undefined) rem.lastSentAt = updates.lastSentAt;
+    if (updates.googleEventId !== undefined) rem.googleEventId = updates.googleEventId;
+    rem.updatedAt = new Date().toISOString();
+    await this.persist();
+    return rem;
+  }
+
+  async upsertChannelLink(input: UpsertChannelLinkInput): Promise<ChannelLink> {
+    const now = new Date().toISOString();
+    const extId = input.externalId.trim();
+    const existing = this.data.channelLinks.find(
+      (c) => c.platform === input.platform && c.externalId === extId
+    );
+    if (existing) {
+      existing.userId = input.userId;
+      existing.displayName = input.displayName ?? existing.displayName;
+      existing.updatedAt = now;
+      await this.persist();
+      return existing;
+    }
+    const created: ChannelLink = {
+      id: crypto.randomUUID(),
+      userId: input.userId,
+      platform: input.platform,
+      externalId: extId,
+      displayName: input.displayName ?? '',
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.data.channelLinks.push(created);
+    await this.persist();
+    return created;
+  }
+
+  async getChannelLink(
+    platform: 'telegram' | 'whatsapp',
+    externalId: string
+  ): Promise<ChannelLink | null> {
+    const extId = externalId.trim();
+    return (
+      this.data.channelLinks.find((c) => c.platform === platform && c.externalId === extId) ?? null
+    );
+  }
+
+  async listChannelLinks(userId: string): Promise<ChannelLink[]> {
+    return this.data.channelLinks.filter((c) => c.userId === userId);
+  }
+
+  async createStoredFile(input: CreateStoredFileInput): Promise<StoredFile> {
+    const file: StoredFile = {
+      id: input.id ?? crypto.randomUUID(),
+      userId: input.userId,
+      filename: input.filename,
+      mimeType: input.mimeType,
+      kind: input.kind,
+      sizeBytes: input.sizeBytes,
+      storageBackend: input.storageBackend,
+      objectKey: input.objectKey,
+      extractedSummary: input.extractedSummary ?? '',
+      createdAt: new Date().toISOString(),
+    };
+    this.data.files.push(file);
+    await this.persist();
+    return file;
+  }
+
+  async getStoredFile(fileId: string, userId: string): Promise<StoredFile | null> {
+    return this.data.files.find((f) => f.id === fileId && f.userId === userId) ?? null;
+  }
+
+  async listStoredFiles(userId: string): Promise<StoredFile[]> {
+    return this.data.files
+      .filter((f) => f.userId === userId)
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  }
+
+  async deleteStoredFile(fileId: string, userId: string): Promise<boolean> {
+    const before = this.data.files.length;
+    this.data.files = this.data.files.filter((f) => !(f.id === fileId && f.userId === userId));
+    if (this.data.files.length === before) return false;
+    await this.persist();
+    return true;
+  }
+
+  async getSubscription(userId: string): Promise<UserSubscription> {
+    const found = this.data.subscriptions.find((s) => s.userId === userId);
+    if (found) return found;
+    return {
+      userId,
+      plan: 'free',
+      status: 'active',
+      provider: 'none',
+      providerRef: null,
+      currentPeriodEnd: null,
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
+  async upsertSubscription(input: UpsertSubscriptionInput): Promise<UserSubscription> {
+    const now = new Date().toISOString();
+    const existing = this.data.subscriptions.find((s) => s.userId === input.userId);
+    if (existing) {
+      existing.plan = input.plan;
+      existing.status = input.status;
+      existing.provider = input.provider;
+      existing.providerRef = input.providerRef ?? existing.providerRef ?? null;
+      existing.currentPeriodEnd = input.currentPeriodEnd ?? existing.currentPeriodEnd ?? null;
+      existing.updatedAt = now;
+      await this.persist();
+      return existing;
+    }
+    const created: UserSubscription = {
+      userId: input.userId,
+      plan: input.plan,
+      status: input.status,
+      provider: input.provider,
+      providerRef: input.providerRef ?? null,
+      currentPeriodEnd: input.currentPeriodEnd ?? null,
+      updatedAt: now,
+    };
+    this.data.subscriptions.push(created);
+    await this.persist();
+    return created;
+  }
+
+  async getGoogleCalendarConnection(userId: string): Promise<GoogleCalendarConnection | null> {
+    return this.data.calendarConnections.find((c) => c.userId === userId) ?? null;
+  }
+
+  async upsertGoogleCalendarConnection(
+    conn: Omit<GoogleCalendarConnection, 'updatedAt'>
+  ): Promise<GoogleCalendarConnection> {
+    const now = new Date().toISOString();
+    const existing = this.data.calendarConnections.find((c) => c.userId === conn.userId);
+    if (existing) {
+      Object.assign(existing, conn, { updatedAt: now });
+      await this.persist();
+      return existing;
+    }
+    const created: GoogleCalendarConnection = { ...conn, updatedAt: now };
+    this.data.calendarConnections.push(created);
+    await this.persist();
+    return created;
+  }
+
+  async deleteGoogleCalendarConnection(userId: string): Promise<boolean> {
+    const before = this.data.calendarConnections.length;
+    this.data.calendarConnections = this.data.calendarConnections.filter(
+      (c) => c.userId !== userId
+    );
+    if (this.data.calendarConnections.length === before) return false;
+    await this.persist();
+    return true;
+  }
+
+  async createTransaction(input: CreateTransactionInput): Promise<FinanceTransaction> {
+    const now = new Date().toISOString();
+    const tx: FinanceTransaction = {
+      id: crypto.randomUUID(),
+      userId: input.userId,
+      type: input.type,
+      amount: Math.abs(Number(input.amount)),
+      currency: (input.currency || 'BDT').toUpperCase(),
+      category: (input.category || 'other').toLowerCase(),
+      counterparty: (input.counterparty || '').trim(),
+      note: (input.note || '').trim(),
+      occurredAt: input.occurredAt ? new Date(input.occurredAt).toISOString() : now,
+      createdAt: now,
+    };
+    this.data.transactions.push(tx);
+    await this.persist();
+    return tx;
+  }
+
+  async listTransactions(userId: string, limit = 100): Promise<FinanceTransaction[]> {
+    return this.data.transactions
+      .filter((t) => t.userId === userId)
+      .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))
+      .slice(0, limit);
+  }
+
+  async deleteTransaction(transactionId: string, userId: string): Promise<boolean> {
+    const before = this.data.transactions.length;
+    this.data.transactions = this.data.transactions.filter(
+      (t) => !(t.id === transactionId && t.userId === userId)
+    );
+    if (this.data.transactions.length === before) return false;
+    await this.persist();
+    return true;
+  }
+
+  async createQuiz(input: CreateQuizInput): Promise<StudyQuiz> {
+    const quiz: StudyQuiz = {
+      id: crypto.randomUUID(),
+      userId: input.userId,
+      topic: input.topic.trim(),
+      questions: input.questions,
+      score: null,
+      totalQuestions: input.questions.length,
+      completedAt: null,
+      createdAt: new Date().toISOString(),
+    };
+    this.data.quizzes.push(quiz);
+    await this.persist();
+    return quiz;
+  }
+
+  async getQuiz(quizId: string, userId: string): Promise<StudyQuiz | null> {
+    return this.data.quizzes.find((q) => q.id === quizId && q.userId === userId) ?? null;
+  }
+
+  async listQuizzes(userId: string, limit = 20): Promise<StudyQuiz[]> {
+    return this.data.quizzes
+      .filter((q) => q.userId === userId)
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+      .slice(0, limit);
+  }
+
+  async recordQuizScore(quizId: string, userId: string, score: number): Promise<StudyQuiz | null> {
+    const quiz = this.data.quizzes.find((q) => q.id === quizId && q.userId === userId);
+    if (!quiz) return null;
+    quiz.score = score;
+    quiz.completedAt = new Date().toISOString();
+    await this.persist();
+    return quiz;
   }
 }

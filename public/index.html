@@ -16,65 +16,100 @@
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
-    <!-- Authentication Gate (Zero hardcoded demo users) -->
+    <!-- Consumer Landing & Authentication Gate -->
     <div id="authGate" class="auth-gate hidden">
-      <div class="auth-card">
-        <div class="auth-brand">
-          <img src="/logo.jpeg" alt="MemoChat Logo" class="brand-logo" />
-          <div>
-            <h1>MemoChat Enterprise</h1>
-            <p>Persistent Per-User Memory AI Platform</p>
+      <div class="landing-grid">
+        <section class="landing-hero">
+          <div class="hero-badge">🌿 AI Second Brain · বাংলা · Banglish · English</div>
+          <h2 class="hero-title">
+            Remember Everything.<br />
+            <span>Never Miss a Beat.</span>
+          </h2>
+          <p class="hero-desc">
+            Chat naturally like texting a friend — MemoChat remembers your facts, schedules proactive
+            reminders with Google Calendar 2-way sync, saves your PDFs/prescriptions in Cloudflare R2,
+            tracks Banglish expenses, and quizzes you on your notes.
+          </p>
+          <div class="hero-features">
+            <div class="hero-feat"><span>💬</span><strong>WhatsApp &amp; Telegram</strong><small>Interactive Done / Snooze buttons</small></div>
+            <div class="hero-feat"><span>🔔</span><strong>Proactive Reminders</strong><small>Recurring + Google Calendar Sync</small></div>
+            <div class="hero-feat"><span>☁️</span><strong>Cloudflare R2 Vault</strong><small>Voice notes, Photos &amp; PDF OCR</small></div>
+            <div class="hero-feat"><span>💰</span><strong>Expense Tracker</strong><small>Auto-logs Banglish &amp; BDT</small></div>
+            <div class="hero-feat"><span>📝</span><strong>AI Study Quizzes</strong><small>Practice MCQs from your notes</small></div>
+            <div class="hero-feat"><span>🔌</span><strong>MCP Server Ready</strong><small>Connect Claude, ChatGPT &amp; Agents</small></div>
           </div>
-        </div>
+          <div class="hero-pricing-strip">
+            <span>Free Starter Included</span>
+            <span>·</span>
+            <span>Pro from <strong>৳290/mo</strong> via bKash or <strong>$4/mo</strong> Stripe</span>
+          </div>
+        </section>
 
-        <div class="auth-tabs">
-          <button id="tabLogin" class="auth-tab active" type="button">Sign In</button>
-          <button id="tabRegister" class="auth-tab" type="button">Create Account</button>
-        </div>
+        <div class="auth-card">
+          <div class="auth-brand">
+            <img src="/logo.jpeg" alt="MemoChat Logo" class="brand-logo" />
+            <div style="flex:1;">
+              <h1>MemoChat</h1>
+              <p>Persistent Per-User Memory AI</p>
+            </div>
+            <button class="btn-ghost btn-xs theme-toggle-btn" type="button" title="Toggle Dark/Light Theme">🌙</button>
+          </div>
 
-        <form id="authForm" class="auth-form">
-          <div id="nameFieldGroup" class="field-group hidden">
-            <label for="authName">Full Name</label>
-            <input id="authName" type="text" placeholder="e.g. Nadia Rahman" autocomplete="name" />
+          <div class="auth-tabs">
+            <button id="tabLogin" class="auth-tab active" type="button">Sign In</button>
+            <button id="tabRegister" class="auth-tab" type="button">Create Account</button>
           </div>
-          <div class="field-group">
-            <label for="authEmail">Email Address</label>
-            <input id="authEmail" type="email" required placeholder="you@company.com" autocomplete="email" />
-          </div>
-          <div class="field-group">
-            <label for="authPassword">Password</label>
-            <input
-              id="authPassword"
-              type="password"
-              required
-              minlength="8"
-              placeholder="Minimum 8 characters"
-              autocomplete="current-password"
-            />
-          </div>
-          <div id="authError" class="auth-error hidden"></div>
-          <button id="authSubmitBtn" type="submit" class="btn-primary full-width">Sign In</button>
-        </form>
 
-        <div class="auth-footer">
-          <span>Protected by Bearer JWT · Strict Tenant Isolation · GDPR Ready</span>
+          <form id="authForm" class="auth-form">
+            <div id="nameFieldGroup" class="field-group hidden">
+              <label for="authName">Full Name</label>
+              <input id="authName" type="text" placeholder="e.g. Nadia Rahman" autocomplete="name" />
+            </div>
+            <div class="field-group">
+              <label for="authEmail">Email Address</label>
+              <input id="authEmail" type="email" required placeholder="you@company.com" autocomplete="email" />
+            </div>
+            <div class="field-group">
+              <label for="authPassword">Password</label>
+              <input
+                id="authPassword"
+                type="password"
+                required
+                minlength="8"
+                placeholder="Minimum 8 characters"
+                autocomplete="current-password"
+              />
+            </div>
+            <div id="authError" class="auth-error hidden"></div>
+            <button id="authSubmitBtn" type="submit" class="btn-primary full-width">Sign In</button>
+          </form>
+
+          <div class="auth-footer">
+            <span>Protected by Bearer JWT · Strict Tenant Isolation · GDPR Ready</span>
+          </div>
         </div>
       </div>
     </div>
 
+    <!-- Mobile Drawer Backdrop -->
+    <div id="drawerBackdrop" class="drawer-backdrop hidden"></div>
+
     <!-- Main Enterprise Workspace -->
     <div id="appShell" class="app-shell hidden">
       <!-- Left Sidebar -->
-      <aside class="sidebar">
+      <aside id="leftSidebar" class="sidebar">
         <div class="sidebar-header">
           <div class="brand-row">
             <img src="/logo.jpeg" alt="MemoChat Logo" class="brand-logo small" />
             <div>
               <div class="brand-title">MemoChat</div>
-              <div class="brand-sub">Enterprise Memory AI</div>
+              <div class="brand-sub">AI Second Brain</div>
             </div>
           </div>
-          <button id="newChatBtn" class="btn-primary btn-sm" type="button">+ New Chat</button>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button id="newChatBtn" class="btn-primary btn-sm" type="button">+ New</button>
+            <button id="closeSidebarBtn" class="btn-ghost btn-xs mobile-only" type="button" aria-label="Close">✕</button>
+          </div>
         </div>
 
         <div class="user-card">
@@ -130,49 +165,104 @@
       <!-- Center Chat Panel -->
       <main class="chat-panel">
         <header class="chat-header">
-          <div>
-            <h2 id="activeConvTitle">New Conversation</h2>
-            <p class="chat-subtitle" id="chatStatusLine">
-              Per-user pgvector HNSW + Knowledge Graph grounding active
-            </p>
+          <div class="chat-header-left">
+            <button id="openSidebarBtn" class="btn-ghost btn-xs mobile-only" type="button" title="Chats">☰</button>
+            <div>
+              <h2 id="activeConvTitle">New Conversation</h2>
+              <p class="chat-subtitle" id="chatStatusLine">
+                Per-user pgvector HNSW + Knowledge Graph grounding active
+              </p>
+            </div>
           </div>
           <div class="header-badges">
-            <span class="pill pill-green" id="cacheBadge">Cache Ready</span>
-            <span class="pill pill-gold" id="modelBadge">Gemini</span>
+            <span class="pill pill-green desktop-pill" id="cacheBadge">Cache Ready</span>
+            <span class="pill pill-gold desktop-pill" id="modelBadge">Gemini</span>
+            <button class="btn-ghost btn-xs theme-toggle-btn" type="button" title="Toggle Dark/Light Theme">🌙</button>
+            <button id="openInspectorBtn" class="btn-secondary btn-xs tablet-only" type="button" title="Open Tools">🧠 Tools</button>
           </div>
         </header>
 
         <section id="messagesContainer" class="messages-container">
           <div class="empty-chat">
             <img src="/logo.jpeg" alt="MemoChat" class="empty-logo" />
-            <h3>Start a Persistent Memory Conversation</h3>
+            <h3>Welcome to Your AI Second Brain</h3>
             <p>
-              Every message is grounded in your personal vector memories and structured knowledge graph,
-              then processed asynchronously in the background.
+              Chat in English, বাংলা, or Banglish — or tap a quick starter below to try memories,
+              reminders, expenses, or voice notes.
             </p>
+            <div class="quick-prompts">
+              <button type="button" class="prompt-chip" data-prompt="Kalke shokal 8 tay amar exam mone korai dio">
+                ⏰ Kalke shokal 8 tay exam mone korai dio
+              </button>
+              <button type="button" class="prompt-chip" data-prompt="Aaj lunch e 350 taka khoroch holo ar Rahim ke 1500 tk dhar dilam">
+                💰 Lunch 350 tk &amp; Rahim ke 1500 tk dhar
+              </button>
+              <button type="button" class="prompt-chip" data-prompt="Amar peanut allergy ache ar ami Dhaka te thaki">
+                🧠 Save my location &amp; allergy
+              </button>
+              <button type="button" class="prompt-chip" data-prompt="What do you remember about me so far?">
+                ✨ What do you remember about me?
+              </button>
+            </div>
           </div>
         </section>
 
+        <div id="pendingAttachmentBar" class="pending-attachment-bar hidden"></div>
         <form id="chatForm" class="chat-composer">
+          <input
+            id="chatFileInput"
+            type="file"
+            accept="image/*,audio/*,application/pdf"
+            class="hidden"
+          />
+          <button
+            id="attachFileBtn"
+            type="button"
+            class="btn-secondary btn-xs attach-btn"
+            title="Attach photo, audio, or PDF"
+          >
+            📎
+          </button>
+          <button
+            id="voiceRecordBtn"
+            type="button"
+            class="btn-gold btn-xs attach-btn"
+            title="Record voice note (Bengali, Banglish, English)"
+          >
+            🎤
+          </button>
           <textarea
             id="chatInput"
             rows="1"
-            placeholder="Message MemoChat... (Press Enter to send, Shift+Enter for new line)"
+            placeholder="Message in English, বাংলা, or Banglish..."
           ></textarea>
           <button id="sendBtn" type="submit" class="btn-primary">Send</button>
         </form>
       </main>
 
       <!-- Right Inspector Panel -->
-      <aside class="inspector-panel">
+      <aside id="rightInspector" class="inspector-panel">
         <div class="inspector-header">
+          <div class="inspector-header-bar tablet-only">
+            <strong>Workspace Tools</strong>
+            <button id="closeInspectorBtn" class="btn-ghost btn-xs" type="button" aria-label="Close">✕</button>
+          </div>
           <div class="inspector-tabs">
             <button class="insp-tab active" data-tab="memories" type="button">
               Memories <span class="count-badge" id="memCount">0</span>
             </button>
+            <button class="insp-tab" data-tab="reminders" type="button">
+              Reminders <span class="count-badge" id="remCount">0</span>
+            </button>
+            <button class="insp-tab" data-tab="vault" type="button">
+              R2 Vault <span class="count-badge" id="fileCount">0</span>
+            </button>
+            <button class="insp-tab" data-tab="finance" type="button">Finance</button>
+            <button class="insp-tab" data-tab="quiz" type="button">Quiz</button>
             <button class="insp-tab" data-tab="entities" type="button">
               Graph <span class="count-badge" id="entityCount">0</span>
             </button>
+            <button class="insp-tab" data-tab="hub" type="button">Hub</button>
             <button class="insp-tab" data-tab="audit" type="button">Audit</button>
           </div>
         </div>
@@ -213,12 +303,171 @@
           <div id="memoriesList" class="card-stack"></div>
         </div>
 
+        <!-- Proactive Reminders Tab -->
+        <div id="tabPanelReminders" class="inspector-body hidden">
+          <form id="addReminderForm" class="add-memory-form">
+            <input id="remTitle" type="text" required placeholder="e.g. Exam at 8 AM / Oshudh khabo" />
+            <div class="add-memory-row">
+              <input id="remDueAt" type="datetime-local" required />
+              <select id="remRecurrence">
+                <option value="none">One-time</option>
+                <option value="daily">Daily</option>
+                <option value="weekly">Weekly</option>
+                <option value="monthly">Monthly</option>
+              </select>
+              <button type="submit" class="btn-primary btn-xs">Add</button>
+            </div>
+          </form>
+          <div id="remindersList" class="card-stack"></div>
+        </div>
+
+        <!-- Cloudflare R2 File Vault & URL/YouTube Ingestion Tab -->
+        <div id="tabPanelVault" class="inspector-body hidden">
+          <div class="inspector-toolbar">
+            <span class="tag tag-green" id="vaultBackendBadge">Vault Ready</span>
+            <input id="vaultFileInput" type="file" accept="image/*,audio/*,application/pdf" class="hidden" />
+            <button id="vaultUploadBtn" class="btn-primary btn-xs" type="button">+ Upload File</button>
+          </div>
+
+          <form id="ingestUrlForm" class="add-memory-form">
+            <input id="ingestUrlInput" type="url" required placeholder="Paste Web URL or YouTube link..." />
+            <div class="add-memory-row">
+              <input id="ingestUrlNote" type="text" placeholder="Optional note..." />
+              <button type="submit" class="btn-gold btn-xs">Ingest</button>
+            </div>
+          </form>
+
+          <div id="filesList" class="card-stack"></div>
+        </div>
+
+        <!-- Finance & Expense Tracker Tab -->
+        <div id="tabPanelFinance" class="inspector-body hidden">
+          <div class="mem-card" id="financeSummaryCard">
+            <div class="mem-card-top">
+              <strong>Finance Summary</strong>
+              <span class="tag tag-green" id="finNetBadge">৳0</span>
+            </div>
+            <div class="mem-footer" style="margin-top:6px;">
+              <span id="finExpText">Expense: ৳0</span>
+              <span id="finIncText">Income: ৳0</span>
+            </div>
+            <div class="mem-footer" style="margin-top:4px;">
+              <span id="finLentText">Lent: ৳0</span>
+              <span id="finBorText">Borrowed: ৳0</span>
+            </div>
+          </div>
+
+          <form id="addFinanceForm" class="add-memory-form">
+            <div class="add-memory-row">
+              <select id="finType">
+                <option value="expense">Expense</option>
+                <option value="income">Income</option>
+                <option value="lent">Lent (Dhar Dilam)</option>
+                <option value="borrowed">Borrowed (Dhar Nilam)</option>
+              </select>
+              <input id="finAmount" type="number" step="any" min="1" required placeholder="Amount (BDT)" />
+            </div>
+            <div class="add-memory-row">
+              <input id="finCategory" type="text" placeholder="Category (food, bills, loan)" />
+              <input id="finNote" type="text" placeholder="Note / Person" />
+              <button type="submit" class="btn-primary btn-xs">Log</button>
+            </div>
+          </form>
+
+          <div id="financeList" class="card-stack"></div>
+        </div>
+
+        <!-- AI Study Quiz Tab -->
+        <div id="tabPanelQuiz" class="inspector-body hidden">
+          <form id="generateQuizForm" class="add-memory-form">
+            <input id="quizTopicInput" type="text" placeholder="Topic (leave blank to quiz all saved notes)" />
+            <div class="add-memory-row">
+              <select id="quizCountSelect">
+                <option value="3">3 Questions</option>
+                <option value="5" selected>5 Questions</option>
+                <option value="8">8 Questions</option>
+              </select>
+              <button id="generateQuizBtn" type="submit" class="btn-gold btn-xs">Generate Quiz</button>
+            </div>
+          </form>
+          <div id="activeQuizBox" class="card-stack"></div>
+          <div id="quizzesList" class="card-stack"></div>
+        </div>
+
         <!-- Knowledge Graph Entities Tab -->
         <div id="tabPanelEntities" class="inspector-body hidden">
           <div class="inspector-hint">
             Deterministic relational triplets <code>(Subject) --[PREDICATE]--&gt; (Object)</code> extracted alongside vector memories.
           </div>
           <div id="entitiesList" class="card-stack"></div>
+        </div>
+
+        <!-- Channels, MCP & Billing Hub Tab -->
+        <div id="tabPanelHub" class="inspector-body hidden">
+          <div class="mem-card">
+            <div class="mem-card-top">
+              <strong>Telegram &amp; WhatsApp Sync</strong>
+              <span class="tag tag-green">Multi-Channel</span>
+            </div>
+            <form id="linkChannelForm" class="add-memory-form" style="margin-top:8px;">
+              <div class="add-memory-row">
+                <select id="channelPlatform">
+                  <option value="telegram">Telegram</option>
+                  <option value="whatsapp">WhatsApp</option>
+                </select>
+                <input id="channelExternalId" type="text" required placeholder="Chat ID or 8801XXXXXXXXX" />
+                <button type="submit" class="btn-primary btn-xs">Link</button>
+              </div>
+            </form>
+            <div id="channelsList" class="card-stack" style="margin-top:8px;"></div>
+          </div>
+
+          <div class="mem-card">
+            <div class="mem-card-top">
+              <strong>Google Calendar 2-Way Sync</strong>
+              <span class="tag tag-gold" id="gcalStatusBadge">Not Connected</span>
+            </div>
+            <div class="mem-content" id="gcalStatusText" style="font-size:0.78rem;margin-top:6px;">
+              Sync MemoChat reminders &amp; Google Calendar events both ways automatically.
+            </div>
+            <div class="billing-actions">
+              <button id="gcalConnectBtn" class="btn-primary btn-xs" type="button">Connect Google</button>
+              <button id="gcalSyncBtn" class="btn-gold btn-xs hidden" type="button">Sync Now</button>
+              <button id="gcalDisconnectBtn" class="btn-secondary btn-xs hidden" type="button">Disconnect</button>
+            </div>
+          </div>
+
+          <div class="mem-card">
+            <div class="mem-card-top">
+              <strong>MCP Server (Claude / ChatGPT / Agents)</strong>
+              <span class="tag tag-gold">JSON-RPC 2.0</span>
+            </div>
+            <div class="mem-content" style="font-size:0.76rem;margin-top:6px;">
+              Endpoint: <code id="mcpEndpointCode">/api/mcp</code>
+            </div>
+            <div class="mem-footer" style="margin-top:8px;">
+              <span>6 tools exposed</span>
+              <button id="copyMcpConfigBtn" class="btn-secondary btn-xs" type="button">Copy Config</button>
+            </div>
+          </div>
+
+          <div class="mem-card">
+            <div class="mem-card-top">
+              <strong>Subscription &amp; Billing</strong>
+              <span class="tag tag-green" id="currentPlanBadge">FREE</span>
+            </div>
+            <div class="billing-actions">
+              <button class="btn-primary btn-xs" data-checkout="pro_monthly:bkash" type="button">
+                Pro Monthly · bKash ৳290
+              </button>
+              <button class="btn-gold btn-xs" data-checkout="pro_yearly:bkash" type="button">
+                Pro Yearly · bKash ৳1,990
+              </button>
+              <button class="btn-secondary btn-xs" data-checkout="pro_monthly:stripe" type="button">
+                Stripe $4/mo
+              </button>
+            </div>
+          </div>
         </div>
 
         <!-- Audit Log Tab -->

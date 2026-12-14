@@ -1,27 +1,47 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { IMemoryStore } from '../db/store.js';
+import {
+  MultimodalProcessor,
+  inferAttachmentKind,
+  mergeMessageWithAttachments,
+} from '../llm/multimodal.js';
 import { LLMProviderError, LLMRouter } from '../llm/router.js';
 import { buildChatMessages } from '../memory/promptBuilder.js';
 import { MemoryRetrievalService } from '../memory/retrieval.js';
 import { AsyncMemoryWorker } from '../memory/worker.js';
 import { requireAuth, requireTenantAccess } from '../middleware/auth.js';
+import { CloudflareR2VaultService } from '../storage/r2Vault.js';
 
-const ChatRequestSchema = z.object({
-  conversationId: z.string().optional(),
-  message: z.string().min(1).max(4000),
-  provider: z.enum(['gemini', 'self-hosted']).default('gemini'),
-  stream: z.boolean().default(true),
+const AttachmentSchema = z.object({
+  kind: z.enum(['audio', 'image', 'pdf']).optional(),
+  mimeType: z.string().min(3).max(100),
+  dataBase64: z.string().min(10),
+  filename: z.string().max(180).optional(),
 });
+
+const ChatRequestSchema = z
+  .object({
+    conversationId: z.string().optional(),
+    message: z.string().max(4000).optional().default(''),
+    attachments: z.array(AttachmentSchema).max(3).optional().default([]),
+    provider: z.enum(['gemini', 'self-hosted']).default('gemini'),
+    stream: z.boolean().default(true),
+  })
+  .refine((d) => d.message.trim().length > 0 || d.attachments.length > 0, {
+    message: 'Either message text or at least one attachment is required',
+  });
 
 export function createChatRouter(deps: {
   store: IMemoryStore;
   router: LLMRouter;
   retrieval: MemoryRetrievalService;
   worker: AsyncMemoryWorker;
+  multimodal?: MultimodalProcessor;
+  vault?: CloudflareR2VaultService;
 }) {
   const api = Router();
-  const { store, router, retrieval, worker } = deps;
+  const { store, router, retrieval, worker, multimodal, vault } = deps;
 
   api.get('/users/:userId/conversations', requireAuth, requireTenantAccess, async (req, res) => {
     const conversations = await store.listConversations(req.params.userId);
@@ -49,6 +69,30 @@ export function createChatRouter(deps: {
     }
   );
 
+  api.post('/media/analyze', requireAuth, async (req, res) => {
+    const parsed = AttachmentSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Invalid media payload', details: parsed.error.flatten() });
+    }
+    if (!multimodal) {
+      return res.status(503).json({ error: 'Multimodal processor unavailable' });
+    }
+    try {
+      const result = await multimodal.processAttachment({
+        ...parsed.data,
+        kind: parsed.data.kind ?? inferAttachmentKind(parsed.data.mimeType),
+      });
+      return res.json({ media: result });
+    } catch (err) {
+      if (err instanceof LLMProviderError) {
+        return res.status(err.statusCode).json({ error: err.message, code: err.code });
+      }
+      return res.status(500).json({
+        error: err instanceof Error ? err.message : 'Media processing failed',
+      });
+    }
+  });
+
   api.post('/chat', requireAuth, async (req, res) => {
     const parsed = ChatRequestSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -56,9 +100,47 @@ export function createChatRouter(deps: {
     }
 
     const userId = req.authUser!.sub;
-    const { message, provider, stream } = parsed.data;
+    const { attachments, provider, stream } = parsed.data;
+    let message = parsed.data.message.trim();
     const user = await store.getUser(userId);
     if (!user) return res.status(404).json({ error: 'Authenticated user not found' });
+
+    if (attachments.length > 0) {
+      if (!multimodal) {
+        return res.status(503).json({ error: 'Multimodal processor not configured' });
+      }
+      try {
+        const processed = await multimodal.processMany(
+          attachments.map((a) => ({
+            ...a,
+            kind: a.kind ?? inferAttachmentKind(a.mimeType),
+          }))
+        );
+        if (vault) {
+          for (let i = 0; i < attachments.length; i++) {
+            const att = attachments[i];
+            const proc = processed[i];
+            await vault
+              .uploadBase64({
+                userId,
+                filename: att.filename || `attachment-${i + 1}`,
+                mimeType: att.mimeType,
+                dataBase64: att.dataBase64,
+                extractedSummary: proc?.extractedText ?? '',
+              })
+              .catch(() => undefined);
+          }
+        }
+        message = mergeMessageWithAttachments(message, processed);
+      } catch (err) {
+        if (err instanceof LLMProviderError) {
+          return res.status(err.statusCode).json({ error: err.message, code: err.code });
+        }
+        return res.status(500).json({
+          error: err instanceof Error ? err.message : 'Attachment processing failed',
+        });
+      }
+    }
 
     let conversation = parsed.data.conversationId
       ? await store.getConversation(parsed.data.conversationId, userId)
@@ -71,6 +153,7 @@ export function createChatRouter(deps: {
     const startedAt = Date.now();
     const recentHistory = await store.getMessages(conversation.id, userId, 12);
     const retrievalRes = await retrieval.retrieveWithContext(userId, message, { topK: 6 });
+    const activeReminders = await store.listReminders(userId, false);
 
     const userMsg = await store.addMessage({
       conversationId: conversation.id,
@@ -83,6 +166,7 @@ export function createChatRouter(deps: {
       user,
       retrievedMemories: retrievalRes.memories,
       retrievedEntities: retrievalRes.entities,
+      activeReminders,
       recentHistory,
       rollingSummary: conversation.rollingSummary,
       currentUserMessage: message,

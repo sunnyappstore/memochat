@@ -1000,7 +1000,21 @@ body {
     grid-template-columns: 240px minmax(0, 1fr);
   }
   .inspector-panel {
-    display: none;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(390px, 92vw);
+    z-index: 60;
+    transform: translateX(105%);
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow: var(--shadow-md);
+  }
+  .inspector-panel.open {
+    transform: translateX(0);
+  }
+  .tablet-only {
+    display: inline-flex !important;
   }
 }
 
@@ -1009,6 +1023,276 @@ body {
     grid-template-columns: 1fr;
   }
   .sidebar {
-    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(290px, 86vw);
+    z-index: 60;
+    transform: translateX(-105%);
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow: var(--shadow-md);
+  }
+  .sidebar.open {
+    transform: translateX(0);
+  }
+  .mobile-only {
+    display: inline-flex !important;
+  }
+  .desktop-pill {
+    display: none !important;
+  }
+}
+
+/* ---------- Multimodal Attachment Bar & Multi-Tab Inspector ---------- */
+.inspector-tabs {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.pending-attachment-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  background: var(--bg-gold-soft);
+  border-top: 1px solid var(--border-gold);
+  font-size: 0.8rem;
+  color: var(--ink-primary);
+}
+
+.attach-btn {
+  flex-shrink: 0;
+  align-self: center;
+}
+
+.billing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+/* ---------- Dark Mode Palette (Obsidian Emerald & Warm Gold) ---------- */
+[data-theme='dark'] {
+  --bg-canvas: #0c1410;
+  --bg-surface: #121e18;
+  --bg-gold-soft: #1d261e;
+  --bg-gold-tint: #263127;
+  --border-gold: #2c3d32;
+  --border-subtle: #223027;
+  --green-primary: #22c55e;
+  --green-primary-dark: #16a34a;
+  --green-primary-deep: #dcfce7;
+  --green-soft: rgba(34, 197, 94, 0.14);
+  --green-border: rgba(34, 197, 94, 0.32);
+  --gold-accent: #eab308;
+  --gold-accent-dark: #facc15;
+  --ink-primary: #eef5f0;
+  --ink-secondary: #b7c8bc;
+  --ink-muted: #84998b;
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.15);
+}
+
+[data-theme='dark'] body {
+  background: radial-gradient(circle at top left, #101d16 0%, var(--bg-canvas) 60%, #09100c 100%);
+}
+
+[data-theme='dark'] .sidebar,
+[data-theme='dark'] .inspector-panel {
+  background: #0f1a14;
+}
+
+[data-theme='dark'] .field-group input,
+[data-theme='dark'] .chat-composer textarea,
+[data-theme='dark'] .add-memory-form input,
+[data-theme='dark'] .add-memory-form select,
+[data-theme='dark'] .conv-item {
+  background: #16241d;
+  color: var(--ink-primary);
+  border-color: var(--border-gold);
+}
+
+[data-theme='dark'] .msg-row.assistant .msg-bubble {
+  background: #16241d;
+  color: var(--ink-primary);
+  border-color: var(--border-gold);
+}
+
+[data-theme='dark'] .tag-muted {
+  background: #1f2d24;
+  color: var(--ink-secondary);
+}
+
+/* ---------- Consumer Landing Gate ---------- */
+.auth-gate {
+  overflow-y: auto;
+  align-items: center;
+}
+
+.landing-grid {
+  width: 100%;
+  max-width: 1080px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(340px, 430px);
+  gap: 40px;
+  align-items: center;
+}
+
+.landing-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.hero-badge {
+  align-self: flex-start;
+  background: var(--green-soft);
+  color: var(--green-primary-dark);
+  border: 1px solid var(--green-border);
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.hero-title {
+  font-size: clamp(1.85rem, 3.2vw, 2.75rem);
+  line-height: 1.15;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.hero-title span {
+  color: var(--green-primary);
+}
+
+.hero-desc {
+  font-size: 0.96rem;
+  line-height: 1.6;
+  color: var(--ink-secondary);
+  max-width: 540px;
+}
+
+.hero-features {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.hero-feat {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-gold);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  box-shadow: var(--shadow-sm);
+}
+
+.hero-feat span {
+  font-size: 1.1rem;
+}
+
+.hero-feat strong {
+  font-size: 0.84rem;
+  color: var(--ink-primary);
+}
+
+.hero-feat small {
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+
+.hero-pricing-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+}
+
+/* ---------- Quick-Start Prompt Chips ---------- */
+.quick-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 18px;
+  max-width: 620px;
+}
+
+.prompt-chip {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-gold);
+  color: var(--ink-primary);
+  padding: 8px 13px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.prompt-chip:hover {
+  transform: translateY(-1px);
+  border-color: var(--green-primary);
+  background: var(--green-soft);
+}
+
+/* ---------- Voice Recording Pulse & Mobile Drawers ---------- */
+#voiceRecordBtn.recording {
+  background: var(--danger);
+  color: #ffffff;
+  border-color: var(--danger);
+  animation: pulseRec 1.1s infinite;
+}
+
+@keyframes pulseRec {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.65; }
+}
+
+.chat-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.inspector-header-bar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.mobile-only,
+.tablet-only {
+  display: none;
+}
+
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 16, 12, 0.48);
+  backdrop-filter: blur(2px);
+  z-index: 50;
+}
+
+@media (max-width: 900px) {
+  .landing-grid {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    padding: 12px 0;
+  }
+  .auth-card {
+    order: -1;
+    margin: 0 auto;
+  }
+  .hero-features {
+    grid-template-columns: 1fr;
   }
 }

@@ -4,21 +4,42 @@ import cors from 'cors';
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
+import { BillingService } from './billing/service.js';
 import { SemanticMemoryCache } from './cache/memoryCache.js';
+import { GoogleCalendarService } from './calendar/googleCalendar.js';
+import {
+  TelegramClient,
+  UnifiedChannelOrchestrator,
+  WhatsAppClient,
+} from './channels/messaging.js';
 import { config } from './config.js';
 import { LocalJsonVectorStore } from './db/localStore.js';
 import { PostgresPgVectorStore } from './db/postgresStore.js';
 import { IMemoryStore } from './db/store.js';
 import { GeminiEmbeddingProvider } from './llm/embeddings.js';
+import { UrlIngestionService } from './llm/ingestion.js';
+import { MultimodalProcessor } from './llm/multimodal.js';
 import { LLMRouter } from './llm/router.js';
 import { MemoryCompactionService } from './memory/compactor.js';
 import { MemoryExtractorService } from './memory/extractor.js';
 import { MemoryRetrievalService } from './memory/retrieval.js';
 import { AsyncMemoryWorker } from './memory/worker.js';
+import { StudyQuizService } from './quiz/generator.js';
+import { ReminderSchedulerService } from './reminders/scheduler.js';
 import { createAuthRouter } from './routes/auth.js';
+import { createBillingRouter } from './routes/billing.js';
+import { createCalendarRouter } from './routes/calendar.js';
 import { createChatRouter } from './routes/chat.js';
+import { createFilesRouter } from './routes/files.js';
+import { createFinanceRouter } from './routes/finance.js';
+import { createIngestRouter } from './routes/ingest.js';
+import { createMcpRouter } from './routes/mcp.js';
 import { createMemoriesRouter } from './routes/memories.js';
 import { createMetaRouter } from './routes/meta.js';
+import { createQuizRouter } from './routes/quiz.js';
+import { createRemindersRouter } from './routes/reminders.js';
+import { createWebhooksRouter } from './routes/webhooks.js';
+import { CloudflareR2VaultService } from './storage/r2Vault.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -37,10 +58,59 @@ export async function createApp(customStore?: IMemoryStore) {
   const cache = new SemanticMemoryCache(config.REDIS_URL);
   const embedder = new GeminiEmbeddingProvider();
   const router = new LLMRouter();
+  const multimodal = new MultimodalProcessor();
+  const vault = new CloudflareR2VaultService(store);
+  const ingestion = new UrlIngestionService(store, embedder, router, cache);
+  const billing = new BillingService(store);
   const retrieval = new MemoryRetrievalService(store, embedder, cache);
   const extractor = new MemoryExtractorService(store, embedder, router, cache);
   const compactor = new MemoryCompactionService(store, embedder, router, cache);
   const worker = new AsyncMemoryWorker(extractor, config.REDIS_URL);
+  const scheduler = new ReminderSchedulerService(store, config.REDIS_URL);
+  const googleCalendar = new GoogleCalendarService(store, scheduler);
+  const quizService = new StudyQuizService(store, retrieval, router);
+  const telegram = new TelegramClient();
+  const whatsapp = new WhatsAppClient();
+  const orchestrator = new UnifiedChannelOrchestrator({
+    store,
+    router,
+    retrieval,
+    worker,
+    multimodal,
+    scheduler,
+    telegram,
+    whatsapp,
+    vault,
+  });
+
+  // Wire Google Calendar 2-way auto-push on reminder create/snooze/cancel
+  scheduler.setChangeHandler(async (reminder, event) => {
+    if (event === 'cancelled') {
+      if (reminder.googleEventId) {
+        await googleCalendar.deleteCalendarEvent(reminder.userId, reminder.googleEventId);
+      }
+      return;
+    }
+    await googleCalendar.pushReminderToCalendar(reminder);
+  });
+
+  // Wire extracted chat reminders directly into the proactive scheduler
+  extractor.setReminderHook(async ({ userId, candidate, channel, channelTarget }) => {
+    await scheduler.createAndSchedule({
+      userId,
+      title: candidate.title,
+      notes: candidate.notes,
+      dueAt: candidate.dueAt,
+      timezone: config.DEFAULT_TIMEZONE,
+      recurrence: candidate.recurrence ?? 'none',
+      channel,
+      channelTarget,
+    });
+  });
+
+  // Wire proactive reminder delivery to Telegram / WhatsApp / Web inbox
+  scheduler.setDeliveryHandler((reminder, opts) => orchestrator.deliverReminder(reminder, opts));
+  scheduler.startLocalPoller();
 
   const app = express();
   const helmetMiddleware =
@@ -49,7 +119,7 @@ export async function createApp(customStore?: IMemoryStore) {
     (helmet as unknown as (opts?: Record<string, unknown>) => express.RequestHandler);
   app.use(helmetMiddleware({ contentSecurityPolicy: false }));
   app.use(cors());
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '15mb' }));
 
   const apiLimiter = rateLimit({
     windowMs: config.RATE_LIMIT_WINDOW_MS,
@@ -60,10 +130,34 @@ export async function createApp(customStore?: IMemoryStore) {
   });
   app.use('/api', apiLimiter);
 
-  app.use('/api', createMetaRouter({ store, router, embedder, cache, worker }));
+  app.use(
+    '/api',
+    createMetaRouter({
+      store,
+      router,
+      embedder,
+      cache,
+      worker,
+      scheduler,
+      multimodal,
+      telegram,
+      whatsapp,
+      vault,
+      billing,
+    })
+  );
   app.use('/api', createAuthRouter({ store, cache }));
-  app.use('/api', createChatRouter({ store, router, retrieval, worker }));
+  app.use('/api', createChatRouter({ store, router, retrieval, worker, multimodal, vault }));
   app.use('/api', createMemoriesRouter({ store, embedder, worker, compactor, cache }));
+  app.use('/api', createRemindersRouter({ store, scheduler }));
+  app.use('/api', createFilesRouter({ store, vault, multimodal, embedder, cache }));
+  app.use('/api', createIngestRouter({ ingestion }));
+  app.use('/api', createMcpRouter({ store, retrieval, embedder, scheduler, vault, ingestion, cache }));
+  app.use('/api', createBillingRouter({ store, billing }));
+  app.use('/api', createCalendarRouter({ store, calendar: googleCalendar }));
+  app.use('/api', createFinanceRouter({ store }));
+  app.use('/api', createQuizRouter({ store, quizService }));
+  app.use('/api', createWebhooksRouter({ store, orchestrator, telegram, whatsapp }));
 
   // Serve Production Console & Mobile API Client UI
   const publicDir = path.resolve(process.cwd(), 'public');
@@ -72,7 +166,20 @@ export async function createApp(customStore?: IMemoryStore) {
     res.sendFile(path.join(publicDir, 'index.html'));
   });
 
-  return { app, store, cache, retrieval, extractor, compactor, worker };
+  return {
+    app,
+    store,
+    cache,
+    retrieval,
+    extractor,
+    compactor,
+    worker,
+    scheduler,
+    orchestrator,
+    vault,
+    ingestion,
+    billing,
+  };
 }
 
 // Default Express entrypoint for Vercel native Express framework runtime
@@ -105,12 +212,18 @@ const isDirectRun =
 
 if (isDirectRun) {
   createApp()
-    .then(({ app, store, cache, worker }) => {
+    .then(({ app, store, cache, worker, scheduler, vault }) => {
       const server = app.listen(config.PORT, () => {
         console.log(`\n🌿 MemoChat Enterprise Server running at http://localhost:${config.PORT}`);
         console.log(`   Storage:   ${store.mode}`);
+        console.log(`   Vault:     ${vault.backend}${vault.getStatus().bucket ? ` (${vault.getStatus().bucket})` : ''}`);
         console.log(`   Cache:     ${cache.backend}`);
         console.log(`   Worker:    ${worker.mode}`);
+        console.log(`   Reminders: ${scheduler.mode} (tz: ${config.DEFAULT_TIMEZONE})`);
+        console.log(`   MCP:       http://localhost:${config.PORT}/api/mcp`);
+        console.log(
+          `   Channels:  Telegram=${config.TELEGRAM_BOT_TOKEN ? 'configured' : 'unconfigured'} | WhatsApp=${config.WHATSAPP_ACCESS_TOKEN && config.WHATSAPP_PHONE_NUMBER_ID ? 'configured' : 'unconfigured'}`
+        );
         console.log(
           `   Gemini:    ${config.GEMINI_API_KEY ? `configured (${config.GEMINI_CHAT_MODEL})` : 'NOT CONFIGURED (set GEMINI_API_KEY in .env)'}`
         );
@@ -121,6 +234,7 @@ if (isDirectRun) {
 
       const shutdown = async () => {
         server.close();
+        await scheduler.close();
         await worker.close();
         await cache.close();
         process.exit(0);

@@ -1,7 +1,7 @@
 import { Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
 import { config } from '../config.js';
-import { LLMProviderMode } from '../types/index.js';
+import { LLMProviderMode, MessagingPlatform } from '../types/index.js';
 import { ExtractionOutcome, MemoryExtractorService } from './extractor.js';
 
 export interface ExtractionJob {
@@ -10,6 +10,9 @@ export interface ExtractionJob {
   userMessage: string;
   assistantMessage: string;
   provider: LLMProviderMode;
+  channel?: MessagingPlatform;
+  channelTarget?: string | null;
+  timezone?: string;
 }
 
 export interface WorkerTelemetry {
