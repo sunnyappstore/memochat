@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy Policy — MemoKernel</title>
+    <link rel="icon" type="image/jpeg" href="/logo.jpeg" />
+    <style>
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        line-height: 1.65;
+        color: #1f2937;
+        background: #f9fafb;
+        margin: 0;
+        padding: 32px 16px;
+      }
+      main {
+        max-width: 780px;
+        margin: 0 auto;
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 14px;
+        padding: 32px;
+      }
+      h1 { margin-top: 0; color: #15803d; }
+      h2 { margin-top: 24px; color: #111827; font-size: 1.15rem; }
+      a { color: #15803d; }
+      .meta { color: #6b7280; font-size: 0.9rem; margin-bottom: 20px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>MemoKernel Privacy Policy</h1>
+      <p class="meta">Effective Date: December 15, 2026 · Contact: robiulsunyemon@gmail.com</p>
+
+      <h2>1. Information We Collect</h2>
+      <p>
+        MemoKernel collects only the data you explicitly provide to operate your personal AI Second Brain:
+        your account email and name, conversations, persistent memories, reminders, optional uploaded files,
+        and optional connected integrations (such as Telegram, WhatsApp, and Google Calendar).
+      </p>
+
+      <h2>2. Google Calendar Data &amp; Limited Use Disclosure</h2>
+      <p>
+        If you connect Google Calendar, MemoKernel requests access solely to read upcoming calendar events
+        and create, update, or delete events corresponding to your MemoKernel reminders (2-way sync).
+        OAuth access and refresh tokens are encrypted at rest using AES-256-GCM. MemoKernel's use and transfer
+        of information received from Google APIs adheres to the
+        <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noreferrer">
+          Google API Services User Data Policy
+        </a>, including the Limited Use requirements. We never sell Google user data or use it for advertising.
+      </p>
+
+      <h2>3. Data Isolation &amp; Security</h2>
+      <p>
+        All user data is strictly isolated per authenticated tenant. Traffic is encrypted in transit over HTTPS,
+        uploaded vault files are stored in private Cloudflare R2 object storage accessed via short-lived
+        presigned URLs, and passwords are hashed with bcrypt.
+      </p>
+
+      <h2>4. Your Rights &amp; Data Deletion (GDPR Article 17)</h2>
+      <p>
+        You may view, edit, or delete individual memories, disconnect Google Calendar at any time, or permanently
+        erase your entire account and all associated records instantly via the <strong>GDPR Erase</strong> button
+        in the MemoKernel console (<code>DELETE /api/auth/me</code>).
+      </p>
+
+      <h2>5. Contact</h2>
+      <p>
+        For privacy inquiries or data requests, contact <a href="mailto:robiulsunyemon@gmail.com">robiulsunyemon@gmail.com</a>.
+      </p>
+      <p><a href="/">← Back to MemoKernel</a></p>
+    </main>
+  </body>
+</html>

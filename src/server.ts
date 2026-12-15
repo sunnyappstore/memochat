@@ -179,6 +179,12 @@ export async function createApp(customStore?: IMemoryStore) {
   // Serve Production Console & Mobile API Client UI
   const publicDir = path.resolve(process.cwd(), 'public');
   app.use(express.static(publicDir));
+  app.get('/privacy', (_req, res) => {
+    res.sendFile(path.join(publicDir, 'privacy.html'));
+  });
+  app.get('/terms', (_req, res) => {
+    res.sendFile(path.join(publicDir, 'terms.html'));
+  });
   app.get('*', (_req, res) => {
     res.sendFile(path.join(publicDir, 'index.html'));
   });
