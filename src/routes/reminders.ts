@@ -1,4 +1,5 @@
-import { Router } from 'express';
+import crypto from 'node:crypto';
+import { Request, Response, Router } from 'express';
 import { z } from 'zod';
 import { BillingService } from '../billing/service.js';
 import { config } from '../config.js';
@@ -103,6 +104,40 @@ export function createRemindersRouter(deps: {
       return res.json({ cancelled: true, reminder: updated });
     }
   );
+
+  // Serverless Cron Trigger (Vercel Cron / cron-job.org / Upstash QStash)
+  const handleCronTrigger = async (req: Request, res: Response) => {
+    const expected = config.CRON_SECRET.trim();
+    if (expected) {
+      const authHeader = req.headers.authorization ?? '';
+      const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+      const xSecret = Array.isArray(req.headers['x-cron-secret'])
+        ? req.headers['x-cron-secret'][0]
+        : (req.headers['x-cron-secret'] ?? '');
+      const provided = bearer || String(xSecret).trim();
+
+      const a = Buffer.from(provided);
+      const b = Buffer.from(expected);
+      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+        return res.status(401).json({ error: 'Unauthorized cron trigger', code: 'INVALID_CRON_SECRET' });
+      }
+    } else if (config.NODE_ENV === 'production') {
+      return res.status(503).json({
+        error: 'CRON_SECRET is not configured in production',
+        code: 'CRON_NOT_CONFIGURED',
+      });
+    }
+
+    const firedCount = await scheduler.processDueNow();
+    return res.json({
+      ok: true,
+      firedCount,
+      timestamp: new Date().toISOString(),
+    });
+  };
+
+  api.get('/internal/cron/reminders', handleCronTrigger);
+  api.post('/internal/cron/reminders', handleCronTrigger);
 
   return api;
 }

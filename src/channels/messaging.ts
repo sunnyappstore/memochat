@@ -69,6 +69,21 @@ export function buildWhatsAppInteractiveReminderPayload(
   };
 }
 
+/**
+ * Safely converts basic Markdown (**bold**, *italic*, `code`) into Telegram HTML
+ * while escaping raw HTML characters so Telegram never rejects the payload.
+ */
+export function markdownToTelegramHtml(text: string): string {
+  const escaped = text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  return escaped
+    .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
+    .replace(/(^|[\s(])\*([^*\n]+)\*(?=$|[\s).,!?:;])/gm, '$1<i>$2</i>');
+}
+
 export class TelegramClient {
   constructor(private token = config.TELEGRAM_BOT_TOKEN) {}
 
@@ -79,17 +94,30 @@ export class TelegramClient {
   async sendMessage(chatId: string, text: string): Promise<boolean> {
     if (!this.isConfigured()) return false;
     const url = `https://api.telegram.org/bot${this.token}/sendMessage`;
+    const html = markdownToTelegramHtml(text).slice(0, 4096);
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         chat_id: chatId,
-        text: text.slice(0, 4096),
+        text: html,
+        parse_mode: 'HTML',
       }),
     });
     if (!res.ok) {
-      console.error('[TelegramClient] sendMessage failed:', res.status, await res.text());
-      return false;
+      // Fallback to plain text if Telegram rejects HTML entities
+      const fallback = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: text.slice(0, 4096),
+        }),
+      });
+      if (!fallback.ok) {
+        console.error('[TelegramClient] sendMessage failed:', fallback.status, await fallback.text());
+        return false;
+      }
     }
     return true;
   }
@@ -97,18 +125,31 @@ export class TelegramClient {
   async sendInteractiveReminder(chatId: string, text: string, reminderId: string): Promise<boolean> {
     if (!this.isConfigured()) return false;
     const url = `https://api.telegram.org/bot${this.token}/sendMessage`;
+    const html = markdownToTelegramHtml(text).slice(0, 4096);
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         chat_id: chatId,
-        text: text.slice(0, 4096),
+        text: html,
+        parse_mode: 'HTML',
         reply_markup: buildTelegramReminderKeyboard(reminderId),
       }),
     });
     if (!res.ok) {
-      console.error('[TelegramClient] sendInteractiveReminder failed:', res.status, await res.text());
-      return false;
+      const fallback = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: text.slice(0, 4096),
+          reply_markup: buildTelegramReminderKeyboard(reminderId),
+        }),
+      });
+      if (!fallback.ok) {
+        console.error('[TelegramClient] sendInteractiveReminder failed:', fallback.status, await fallback.text());
+        return false;
+      }
     }
     return true;
   }

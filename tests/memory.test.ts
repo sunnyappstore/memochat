@@ -16,6 +16,7 @@ import {
   WhatsAppClient,
   buildTelegramReminderKeyboard,
   buildWhatsAppInteractiveReminderPayload,
+  markdownToTelegramHtml,
 } from '../src/channels/messaging.js';
 import { LocalJsonVectorStore } from '../src/db/localStore.js';
 import { IEmbeddingProvider, localDeterministicEmbedding } from '../src/llm/embeddings.js';
@@ -598,6 +599,10 @@ describe('Enterprise Persistent Memory Engine', () => {
     const waPayload = buildWhatsAppInteractiveReminderPayload('8801700112233', '🔔 Reminder', rem.id);
     expect(waPayload.type).toBe('interactive');
     expect(waPayload.interactive.action.buttons.length).toBe(3);
+
+    expect(markdownToTelegramHtml('1. **The Barn** — `espresso` <script>')).toBe(
+      '1. <b>The Barn</b> — <code>espresso</code> &lt;script&gt;'
+    );
 
     // 2. Simulate WhatsApp tap on [⏰ Snooze 1h] then Telegram tap on [✅ Done]
     const snoozeAction = await orchestrator.handleInteractiveAction({

@@ -38,6 +38,7 @@ const RawEnvSchema = z.object({
   DEFAULT_TIMEZONE: z.string().default('UTC'),
   REMINDER_FOLLOWUP_MINUTES: z.coerce.number().default(30),
   REMINDER_MAX_FOLLOWUPS: z.coerce.number().default(2),
+  CRON_SECRET: z.string().optional().default(''),
   // Telegram Bot API
   TELEGRAM_BOT_TOKEN: z.string().optional().default(''),
   TELEGRAM_WEBHOOK_SECRET: z.string().optional().default(''),
