@@ -114,6 +114,7 @@ export async function createApp(customStore?: IMemoryStore) {
   scheduler.startLocalPoller();
 
   const app = express();
+  app.set('trust proxy', 1);
   const helmetMiddleware =
     (helmet as unknown as { default?: (opts?: Record<string, unknown>) => express.RequestHandler })
       .default ??
@@ -140,6 +141,7 @@ export async function createApp(customStore?: IMemoryStore) {
     max: config.RATE_LIMIT_MAX_REQUESTS,
     standardHeaders: true,
     legacyHeaders: false,
+    validate: { forwardedHeader: false },
     ...(rateLimitStore ? { store: rateLimitStore } : {}),
     message: { error: 'Rate limit exceeded. Please retry shortly.', code: 'RATE_LIMITED' },
   });
@@ -200,6 +202,7 @@ export async function createApp(customStore?: IMemoryStore) {
 
 // Default Express entrypoint for Vercel native Express framework runtime
 const vercelApp = express();
+vercelApp.set('trust proxy', 1);
 let cachedAppPromise: ReturnType<typeof createApp> | null = null;
 
 vercelApp.use(async (req, res, next) => {
