@@ -1,7 +1,15 @@
+import crypto from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { BillingService } from '../src/billing/service.js';
 import { SemanticMemoryCache } from '../src/cache/memoryCache.js';
 import { GoogleCalendarService } from '../src/calendar/googleCalendar.js';
+import { parseConfig } from '../src/config.js';
+import {
+  assertSafeExternalUrl,
+  decryptSecret,
+  encryptSecret,
+  verifyWhatsAppSignature,
+} from '../src/security/crypto.js';
 import {
   TelegramClient,
   UnifiedChannelOrchestrator,
@@ -385,7 +393,7 @@ describe('Enterprise Persistent Memory Engine', () => {
       displayName: 'Nadia',
       text: '/start',
     });
-    expect(startRes.replyText).toContain('MemoChat');
+    expect(startRes.replyText).toContain('MemoKernel');
 
     // Link WhatsApp to the same user (multi-platform sync)
     await store.upsertChannelLink({
@@ -477,7 +485,7 @@ describe('Enterprise Persistent Memory Engine', () => {
 
     const initRes = await handleMcpRpc(user.id, { jsonrpc: '2.0', id: 1, method: 'initialize' }, mcpDeps);
     expect((initRes as { result?: { serverInfo?: { name: string } } }).result?.serverInfo?.name).toBe(
-      'memochat-mcp-server'
+      'memokernel-mcp-server'
     );
 
     const listToolsRes = await handleMcpRpc(
@@ -609,7 +617,7 @@ describe('Enterprise Persistent Memory Engine', () => {
     expect(doneAction.ok).toBe(true);
     expect((await store.getReminder(rem.id, user.id))?.status).toBe('completed');
 
-    // 3. Google Calendar 2-Way Sync (Push MemoChat reminder + Pull Google event without duplicates)
+    // 3. Google Calendar 2-Way Sync (Push MemoKernel reminder + Pull Google event without duplicates)
     await store.upsertGoogleCalendarConnection({
       userId: user.id,
       googleEmail: 'farhan@gmail.com',
@@ -769,5 +777,104 @@ describe('Enterprise Persistent Memory Engine', () => {
     expect(await store.purgeUserData(user.id)).toBe(true);
     expect((await store.listTransactions(user.id)).length).toBe(0);
     expect((await store.listQuizzes(user.id)).length).toBe(0);
+  });
+
+  it('verifies WhatsApp X-Hub-Signature-256 HMAC signatures', () => {
+    const secret = 'test-whatsapp-app-secret-12345';
+    const rawPayload = JSON.stringify({ entry: [{ id: '123' }] });
+    const validSig =
+      'sha256=' + crypto.createHmac('sha256', secret).update(rawPayload).digest('hex');
+
+    expect(verifyWhatsAppSignature(rawPayload, validSig, secret)).toBe(true);
+    expect(verifyWhatsAppSignature(rawPayload + 'tampered', validSig, secret)).toBe(false);
+    expect(verifyWhatsAppSignature(rawPayload, validSig, 'wrong-secret')).toBe(false);
+    expect(verifyWhatsAppSignature(rawPayload, 'md5=deadbeef', secret)).toBe(false);
+    expect(verifyWhatsAppSignature(rawPayload, undefined, secret)).toBe(false);
+  });
+
+  it('blocks SSRF targets in URL ingestion (localhost, private IPs, metadata, non-HTTP)', async () => {
+    await expect(assertSafeExternalUrl('http://localhost:3000/api/health')).rejects.toThrow();
+    await expect(assertSafeExternalUrl('http://127.0.0.1/admin')).rejects.toThrow();
+    await expect(
+      assertSafeExternalUrl('http://169.254.169.254/latest/meta-data/')
+    ).rejects.toThrow();
+    await expect(assertSafeExternalUrl('http://10.0.0.1/internal')).rejects.toThrow();
+    await expect(assertSafeExternalUrl('http://[::1]:8080/')).rejects.toThrow();
+    await expect(assertSafeExternalUrl('file:///etc/passwd')).rejects.toThrow();
+
+    // DNS rebinding / hostname resolving to private IP must be blocked
+    await expect(
+      assertSafeExternalUrl('https://evil.example.com/secret', async () => [
+        { address: '192.168.1.10' },
+      ])
+    ).rejects.toThrow(/private\/reserved IP/);
+
+    // Public IP resolution succeeds
+    const safe = await assertSafeExternalUrl('https://example.com/article', async () => [
+      { address: '93.184.216.34' },
+    ]);
+    expect(safe.hostname).toBe('example.com');
+  });
+
+  it('encrypts and decrypts OAuth tokens at rest and enforces production JWT_SECRET', () => {
+    const key = 'super-strong-encryption-key-material-32bytes';
+    const rawToken = 'ya29.a0AfH6SM_example_google_access_token';
+    const encrypted = encryptSecret(rawToken, key);
+    expect(encrypted).not.toBe(rawToken);
+    expect(encrypted.startsWith('enc:v1:')).toBe(true);
+    expect(decryptSecret(encrypted, key)).toBe(rawToken);
+    // Legacy unencrypted tokens pass through safely
+    expect(decryptSecret('legacy-plaintext-token', key)).toBe('legacy-plaintext-token');
+
+    // Production fail-fast on missing or weak JWT_SECRET
+    expect(() =>
+      parseConfig({ NODE_ENV: 'production', JWT_SECRET: '' } as unknown as NodeJS.ProcessEnv)
+    ).toThrow(/JWT_SECRET/);
+    expect(() =>
+      parseConfig({
+        NODE_ENV: 'production',
+        JWT_SECRET: 'replace-with-a-strong-64-char-random-secret-key',
+      } as unknown as NodeJS.ProcessEnv)
+    ).toThrow(/JWT_SECRET/);
+
+    const validProd = parseConfig({
+      NODE_ENV: 'production',
+      JWT_SECRET: 'a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0',
+    } as unknown as NodeJS.ProcessEnv);
+    expect(validProd.JWT_SECRET).toBe('a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0');
+  });
+
+  it('enforces Free Starter plan quotas and unlocks limits on Pro subscription', async () => {
+    const store = new LocalJsonVectorStore(null);
+    await store.init();
+    const billing = new BillingService(store);
+    const user = await store.createUser({
+      email: 'quota@example.com',
+      passwordHash: 'hash',
+      name: 'Quota User',
+    });
+
+    // Free plan allows 10 active reminders
+    for (let i = 0; i < 10; i++) {
+      await store.createReminder({
+        userId: user.id,
+        title: `Reminder ${i + 1}`,
+        dueAt: new Date(Date.now() + (i + 1) * 3_600_000).toISOString(),
+      });
+    }
+    const remBlocked = await billing.checkQuota(user.id, 'reminders');
+    expect(remBlocked.allowed).toBe(false);
+    expect(remBlocked.limit).toBe(10);
+
+    // Free plan blocks vault upload exceeding 25 MB
+    const vaultBlocked = await billing.checkQuota(user.id, 'vault', 26 * 1024 * 1024);
+    expect(vaultBlocked.allowed).toBe(false);
+
+    // Upgrading to Pro Monthly unlocks unlimited reminders and 10 GB vault
+    await billing.activateSubscription(user.id, 'pro_monthly', 'stripe', 'cs_test_quota');
+    const remAllowed = await billing.checkQuota(user.id, 'reminders');
+    expect(remAllowed.allowed).toBe(true);
+    const vaultAllowed = await billing.checkQuota(user.id, 'vault', 26 * 1024 * 1024);
+    expect(vaultAllowed.allowed).toBe(true);
   });
 });

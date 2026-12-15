@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { BillingService } from '../billing/service.js';
 import { SemanticMemoryCache } from '../cache/memoryCache.js';
 import { IMemoryStore } from '../db/store.js';
 import { IEmbeddingProvider } from '../llm/embeddings.js';
@@ -21,9 +22,10 @@ export function createFilesRouter(deps: {
   multimodal: MultimodalProcessor;
   embedder: IEmbeddingProvider;
   cache: SemanticMemoryCache;
+  billing?: BillingService;
 }) {
   const api = Router();
-  const { store, vault, multimodal, embedder, cache } = deps;
+  const { store, vault, multimodal, embedder, cache, billing } = deps;
 
   api.get('/users/:userId/files', requireAuth, requireTenantAccess, async (req, res) => {
     const files = await store.listStoredFiles(req.params.userId);
@@ -44,6 +46,17 @@ export function createFilesRouter(deps: {
 
     const { userId } = req.params;
     const { filename, mimeType, dataBase64, analyzeWithAI, saveAsMemory } = parsed.data;
+    if (billing) {
+      const incomingBytes = Buffer.byteLength(dataBase64, 'base64');
+      const quota = await billing.checkQuota(userId, 'vault', incomingBytes);
+      if (!quota.allowed) {
+        return res.status(402).json({
+          error: quota.reason,
+          code: 'QUOTA_EXCEEDED',
+          quota,
+        });
+      }
+    }
     let extractedSummary = '';
 
     if (analyzeWithAI && multimodal.isConfigured()) {

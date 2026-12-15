@@ -263,7 +263,7 @@ export class UnifiedChannelOrchestrator {
     }
 
     const safeId = externalId.replace(/[^a-zA-Z0-9_-]/g, '');
-    const syntheticEmail = `${platform}_${safeId}@channels.memochat.local`;
+    const syntheticEmail = `${platform}_${safeId}@channels.memokernel.local`;
     let user = (await store.getUserByEmail(syntheticEmail)) ?? null;
     if (!user) {
       const passwordHash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 8);
@@ -357,7 +357,7 @@ export class UnifiedChannelOrchestrator {
 
     const action = parts[1];
     const reminderId = parts.slice(2).join(':');
-    let replyText = 'রিমাইন্ডারটি খুঁজে পাওয়া যায়নি।';
+    let replyText = 'Reminder not found.';
 
     if (action === 'done') {
       const updated = await this.deps.scheduler.completeReminder(reminderId, user.id);
@@ -397,7 +397,7 @@ export class UnifiedChannelOrchestrator {
     // Quick slash commands (works even without LLM call)
     if (rawText.startsWith('/start') || rawText.startsWith('/help')) {
       const replyText = [
-        `Welcome ${user.name}! I'm MemoChat — your AI Second Brain & Reminder Assistant.`,
+        `Welcome ${user.name}! I'm MemoKernel — your AI Second Brain & Reminder Assistant.`,
         `• Text or send a voice note naturally (e.g. "Remind me about the client call tomorrow at 9 AM").`,
         `• Send photos or PDFs (receipts, invoices, notes) to archive in your Vault & make them searchable.`,
         `• Commands: /reminders, /memories, /finance, /done, /snooze 60`,
@@ -461,7 +461,7 @@ export class UnifiedChannelOrchestrator {
       const replyText = target
         ? ((await scheduler.completeReminder(target.id, user.id)),
           `✅ Completed: "${target.title}"`)
-        : 'কমপ্লিট করার মতো কোনো অ্যাক্টিভ রিমাইন্ডার পাওয়া যায়নি।';
+        : 'No active reminder found to mark as completed.';
       const delivered = await this.sendPlatformMessage(msg.platform, msg.externalId, replyText);
       return { userId: user.id, conversationId: conversation.id, replyText, delivered };
     }
@@ -474,7 +474,7 @@ export class UnifiedChannelOrchestrator {
       const replyText = target
         ? ((await scheduler.snoozeReminder(target.id, user.id, minutes)),
           `⏰ Snoozed "${target.title}" for ${minutes} minutes.`)
-        : 'স্নুজ করার মতো কোনো অ্যাক্টিভ রিমাইন্ডার পাওয়া যায়নি।';
+        : 'No active reminder found to snooze.';
       const delivered = await this.sendPlatformMessage(msg.platform, msg.externalId, replyText);
       return { userId: user.id, conversationId: conversation.id, replyText, delivered };
     }
@@ -502,7 +502,7 @@ export class UnifiedChannelOrchestrator {
     }
 
     if (!enrichedText) {
-      const replyText = 'দুঃখিত, মেসেজটি খালি ছিল। টেক্সট, ভয়েস নোট, ছবি বা PDF পাঠান।';
+      const replyText = 'Sorry, your message was empty. Please send text, a voice note, an image, or a PDF.';
       const delivered = await this.sendPlatformMessage(msg.platform, msg.externalId, replyText);
       return { userId: user.id, conversationId: conversation.id, replyText, delivered };
     }

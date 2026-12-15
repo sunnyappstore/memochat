@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, Request } from 'express';
 import { z } from 'zod';
 import {
   TelegramClient,
@@ -8,6 +8,7 @@ import {
 import { config } from '../config.js';
 import { IMemoryStore } from '../db/store.js';
 import { requireAuth, requireTenantAccess } from '../middleware/auth.js';
+import { verifyWhatsAppSignature } from '../security/crypto.js';
 import { MediaAttachment } from '../types/index.js';
 
 const LinkChannelSchema = z.object({
@@ -25,7 +26,7 @@ export function createWebhooksRouter(deps: {
   const api = Router();
   const { store, orchestrator, telegram, whatsapp } = deps;
 
-  // Multi-platform channel linking (sync WhatsApp & Telegram to one MemoChat user)
+  // Multi-platform channel linking (sync WhatsApp & Telegram to one MemoKernel user)
   api.get('/users/:userId/channels', requireAuth, requireTenantAccess, async (req, res) => {
     const channels = await store.listChannelLinks(req.params.userId);
     res.json({ channels });
@@ -157,6 +158,19 @@ export function createWebhooksRouter(deps: {
 
   // WhatsApp Cloud API Incoming Messages (POST)
   api.post('/webhooks/whatsapp', async (req, res) => {
+    if (config.WHATSAPP_APP_SECRET) {
+      const signature = req.headers['x-hub-signature-256'];
+      const sigHeader = Array.isArray(signature) ? signature[0] : signature;
+      const rawBody =
+        (req as Request & { rawBody?: Buffer }).rawBody ?? JSON.stringify(req.body ?? {});
+      if (!verifyWhatsAppSignature(rawBody, sigHeader, config.WHATSAPP_APP_SECRET)) {
+        return res.status(401).json({
+          error: 'Invalid WhatsApp webhook signature',
+          code: 'INVALID_WHATSAPP_SIGNATURE',
+        });
+      }
+    }
+
     const body = req.body as {
       entry?: Array<{
         changes?: Array<{

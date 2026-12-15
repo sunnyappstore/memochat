@@ -6,6 +6,7 @@ import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import { BillingService } from './billing/service.js';
 import { SemanticMemoryCache } from './cache/memoryCache.js';
+import { RedisRateLimitStore } from './cache/redisRateLimitStore.js';
 import { GoogleCalendarService } from './calendar/googleCalendar.js';
 import {
   TelegramClient,
@@ -119,13 +120,27 @@ export async function createApp(customStore?: IMemoryStore) {
     (helmet as unknown as (opts?: Record<string, unknown>) => express.RequestHandler);
   app.use(helmetMiddleware({ contentSecurityPolicy: false }));
   app.use(cors());
-  app.use(express.json({ limit: '15mb' }));
+  app.use(
+    express.json({
+      limit: '15mb',
+      verify: (req, _res, buf) => {
+        (req as express.Request & { rawBody?: Buffer }).rawBody = buf;
+      },
+    })
+  );
+
+  const cleanRedisUrl = config.REDIS_URL.trim();
+  const rateLimitStore =
+    cleanRedisUrl && (cleanRedisUrl.startsWith('redis://') || cleanRedisUrl.startsWith('rediss://'))
+      ? new RedisRateLimitStore(cleanRedisUrl)
+      : undefined;
 
   const apiLimiter = rateLimit({
     windowMs: config.RATE_LIMIT_WINDOW_MS,
     max: config.RATE_LIMIT_MAX_REQUESTS,
     standardHeaders: true,
     legacyHeaders: false,
+    ...(rateLimitStore ? { store: rateLimitStore } : {}),
     message: { error: 'Rate limit exceeded. Please retry shortly.', code: 'RATE_LIMITED' },
   });
   app.use('/api', apiLimiter);
@@ -148,9 +163,9 @@ export async function createApp(customStore?: IMemoryStore) {
   );
   app.use('/api', createAuthRouter({ store, cache }));
   app.use('/api', createChatRouter({ store, router, retrieval, worker, multimodal, vault }));
-  app.use('/api', createMemoriesRouter({ store, embedder, worker, compactor, cache }));
-  app.use('/api', createRemindersRouter({ store, scheduler }));
-  app.use('/api', createFilesRouter({ store, vault, multimodal, embedder, cache }));
+  app.use('/api', createMemoriesRouter({ store, embedder, worker, compactor, cache, billing }));
+  app.use('/api', createRemindersRouter({ store, scheduler, billing }));
+  app.use('/api', createFilesRouter({ store, vault, multimodal, embedder, cache, billing }));
   app.use('/api', createIngestRouter({ ingestion }));
   app.use('/api', createMcpRouter({ store, retrieval, embedder, scheduler, vault, ingestion, cache }));
   app.use('/api', createBillingRouter({ store, billing }));
@@ -179,6 +194,7 @@ export async function createApp(customStore?: IMemoryStore) {
     vault,
     ingestion,
     billing,
+    rateLimitStore,
   };
 }
 
@@ -197,7 +213,7 @@ vercelApp.use(async (req, res, next) => {
     const { app } = await cachedAppPromise;
     return app(req, res, next);
   } catch (err) {
-    console.error('[MemoChat] App initialization error:', err);
+    console.error('[MemoKernel] App initialization error:', err);
     res.status(500).json({
       error: 'Server initialization failed',
       detail: err instanceof Error ? err.message : String(err),
@@ -212,9 +228,9 @@ const isDirectRun =
 
 if (isDirectRun) {
   createApp()
-    .then(({ app, store, cache, worker, scheduler, vault }) => {
+    .then(({ app, store, cache, worker, scheduler, vault, rateLimitStore }) => {
       const server = app.listen(config.PORT, () => {
-        console.log(`\n🌿 MemoChat Enterprise Server running at http://localhost:${config.PORT}`);
+        console.log(`\n🌿 MemoKernel Enterprise Server running at http://localhost:${config.PORT}`);
         console.log(`   Storage:   ${store.mode}`);
         console.log(`   Vault:     ${vault.backend}${vault.getStatus().bucket ? ` (${vault.getStatus().bucket})` : ''}`);
         console.log(`   Cache:     ${cache.backend}`);
@@ -237,13 +253,14 @@ if (isDirectRun) {
         await scheduler.close();
         await worker.close();
         await cache.close();
+        await rateLimitStore?.close();
         process.exit(0);
       };
       process.on('SIGINT', shutdown);
       process.on('SIGTERM', shutdown);
     })
     .catch((err) => {
-      console.error('Failed to start MemoChat server:', err);
+      console.error('Failed to start MemoKernel server:', err);
       process.exit(1);
     });
 }

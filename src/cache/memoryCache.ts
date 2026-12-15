@@ -42,7 +42,7 @@ export class SemanticMemoryCache {
   }
 
   private key(userId: string): string {
-    return `memochat:v2:hot-context:${userId}`;
+    return `memokernel:v2:hot-context:${userId}`;
   }
 
   async getHotContext(userId: string): Promise<HotUserContext | null> {

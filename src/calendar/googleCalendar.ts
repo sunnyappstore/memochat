@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import { config } from '../config.js';
 import { IMemoryStore } from '../db/store.js';
 import { ReminderSchedulerService } from '../reminders/scheduler.js';
+import { decryptSecret, encryptSecret } from '../security/crypto.js';
 import { GoogleCalendarConnection, Reminder, ReminderRecurrence } from '../types/index.js';
 
 export interface TwoWaySyncResult {
@@ -118,8 +119,8 @@ export class GoogleCalendarService {
     return this.store.upsertGoogleCalendarConnection({
       userId,
       googleEmail,
-      accessToken: tokenData.access_token,
-      refreshToken: tokenData.refresh_token ?? '',
+      accessToken: encryptSecret(tokenData.access_token),
+      refreshToken: tokenData.refresh_token ? encryptSecret(tokenData.refresh_token) : '',
       expiresAt,
       calendarId: 'primary',
       lastSyncedAt: null,
@@ -127,12 +128,14 @@ export class GoogleCalendarService {
   }
 
   private async getValidAccessToken(conn: GoogleCalendarConnection): Promise<string> {
+    const plainAccess = decryptSecret(conn.accessToken);
+    const plainRefresh = decryptSecret(conn.refreshToken);
     const expiresMs = Date.parse(conn.expiresAt);
     if (!Number.isNaN(expiresMs) && expiresMs > Date.now() + 60_000) {
-      return conn.accessToken;
+      return plainAccess;
     }
-    if (!conn.refreshToken || !this.isConfigured()) {
-      return conn.accessToken;
+    if (!plainRefresh || !this.isConfigured()) {
+      return plainAccess;
     }
     const res = await this.fetchFn('https://oauth2.googleapis.com/token', {
       method: 'POST',
@@ -140,18 +143,19 @@ export class GoogleCalendarService {
       body: new URLSearchParams({
         client_id: config.GOOGLE_CLIENT_ID,
         client_secret: config.GOOGLE_CLIENT_SECRET,
-        refresh_token: conn.refreshToken,
+        refresh_token: plainRefresh,
         grant_type: 'refresh_token',
       }).toString(),
     });
     const data = (await res.json()) as { access_token?: string; expires_in?: number };
     if (!res.ok || !data.access_token) {
-      return conn.accessToken;
+      return plainAccess;
     }
     const nextExpires = new Date(Date.now() + (data.expires_in ?? 3600) * 1000).toISOString();
     await this.store.upsertGoogleCalendarConnection({
       ...conn,
-      accessToken: data.access_token,
+      accessToken: encryptSecret(data.access_token),
+      refreshToken: encryptSecret(plainRefresh),
       expiresAt: nextExpires,
     });
     return data.access_token;
@@ -167,7 +171,7 @@ export class GoogleCalendarService {
 
     const eventBody: GoogleEventPayload = {
       summary: reminder.title,
-      description: [reminder.notes, 'Synced by MemoChat'].filter(Boolean).join('\n\n'),
+      description: [reminder.notes, 'Synced by MemoKernel'].filter(Boolean).join('\n\n'),
       start: { dateTime: new Date(startMs).toISOString(), timeZone: reminder.timezone || config.DEFAULT_TIMEZONE },
       end: { dateTime: endIso, timeZone: reminder.timezone || config.DEFAULT_TIMEZONE },
       ...(toRRule(reminder.recurrence) ? { recurrence: toRRule(reminder.recurrence) } : {}),
@@ -225,7 +229,7 @@ export class GoogleCalendarService {
     let pulled = 0;
     let updated = 0;
 
-    // 1. Push unsynced active MemoChat reminders -> Google Calendar
+    // 1. Push unsynced active MemoKernel reminders -> Google Calendar
     const activeReminders = await this.store.listReminders(userId, false);
     for (const rem of activeReminders) {
       if (!rem.googleEventId) {
@@ -234,7 +238,7 @@ export class GoogleCalendarService {
       }
     }
 
-    // 2. Pull upcoming Google Calendar events (next 14 days) -> MemoChat reminders
+    // 2. Pull upcoming Google Calendar events (next 14 days) -> MemoKernel reminders
     const accessToken = await this.getValidAccessToken(conn);
     const now = new Date();
     const timeMin = now.toISOString();

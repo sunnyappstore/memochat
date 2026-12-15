@@ -23,10 +23,10 @@ python train_lora.py --base_model Qwen/Qwen2.5-7B-Instruct --dataset_path datase
 # 2. Serve via vLLM (OpenAI-compatible API)
 vllm serve Qwen/Qwen2.5-7B-Instruct \
   --enable-lora \
-  --lora-modules memochat-extractor=./outputs/memochat-extractor-lora \
+  --lora-modules memokernel-extractor=./outputs/memokernel-extractor-lora \
   --port 8000
 
-# 3. Point MemoChat backend to self-hosted endpoint in .env:
+# 3. Point MemoKernel backend to self-hosted endpoint in .env:
 # SELF_HOSTED_LLM_URL=http://localhost:8000/v1
-# SELF_HOSTED_LLM_MODEL=memochat-extractor
+# SELF_HOSTED_LLM_MODEL=memokernel-extractor
 ```

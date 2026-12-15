@@ -1,4 +1,4 @@
--- MemoChat Enterprise Production Schema (PostgreSQL 16 + pgvector)
+-- MemoKernel Enterprise Production Schema (PostgreSQL 16 + pgvector)
 -- Designed for 70,000+ consumer mobile app users with strict multi-tenant isolation,
 -- temporal validity, entity knowledge graphs, memory compaction, and GDPR erasure.
 
@@ -154,7 +154,7 @@ ALTER TABLE user_reminders ADD COLUMN IF NOT EXISTS google_event_id TEXT;
 CREATE INDEX IF NOT EXISTS idx_user_reminders_user_due ON user_reminders(user_id, status, due_at ASC);
 CREATE INDEX IF NOT EXISTS idx_user_reminders_due_pending ON user_reminders(status, due_at ASC);
 
--- Messaging Channel Links (Telegram / WhatsApp -> MemoChat User)
+-- Messaging Channel Links (Telegram / WhatsApp -> MemoKernel User)
 CREATE TABLE IF NOT EXISTS channel_links (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

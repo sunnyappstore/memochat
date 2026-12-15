@@ -65,21 +65,21 @@ export function createMetaRouter(deps: {
     const c = cache.getStats();
     const w = worker.getTelemetry();
     const lines = [
-      '# HELP memochat_cache_hits_total Total semantic memory cache hits',
-      '# TYPE memochat_cache_hits_total counter',
-      `memochat_cache_hits_total ${c.hits}`,
-      '# HELP memochat_cache_misses_total Total semantic memory cache misses',
-      '# TYPE memochat_cache_misses_total counter',
-      `memochat_cache_misses_total ${c.misses}`,
-      '# HELP memochat_worker_pending Current pending memory extraction jobs',
-      '# TYPE memochat_worker_pending gauge',
-      `memochat_worker_pending ${w.pending}`,
-      '# HELP memochat_worker_completed_total Total completed memory extraction jobs',
-      '# TYPE memochat_worker_completed_total counter',
-      `memochat_worker_completed_total ${w.completedTotal}`,
-      '# HELP memochat_worker_failed_total Total failed memory extraction jobs',
-      '# TYPE memochat_worker_failed_total counter',
-      `memochat_worker_failed_total ${w.failedTotal}`,
+      '# HELP memokernel_cache_hits_total Total semantic memory cache hits',
+      '# TYPE memokernel_cache_hits_total counter',
+      `memokernel_cache_hits_total ${c.hits}`,
+      '# HELP memokernel_cache_misses_total Total semantic memory cache misses',
+      '# TYPE memokernel_cache_misses_total counter',
+      `memokernel_cache_misses_total ${c.misses}`,
+      '# HELP memokernel_worker_pending Current pending memory extraction jobs',
+      '# TYPE memokernel_worker_pending gauge',
+      `memokernel_worker_pending ${w.pending}`,
+      '# HELP memokernel_worker_completed_total Total completed memory extraction jobs',
+      '# TYPE memokernel_worker_completed_total counter',
+      `memokernel_worker_completed_total ${w.completedTotal}`,
+      '# HELP memokernel_worker_failed_total Total failed memory extraction jobs',
+      '# TYPE memokernel_worker_failed_total counter',
+      `memokernel_worker_failed_total ${w.failedTotal}`,
     ];
     res.setHeader('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
     res.send(lines.join('\n') + '\n');
@@ -90,7 +90,7 @@ export function createMetaRouter(deps: {
     res.json({
       openapi: '3.1.0',
       info: {
-        title: 'MemoChat Enterprise Persistent Memory API',
+        title: 'MemoKernel Enterprise Persistent Memory API',
         version: '2.0.0',
         description:
           'Production multi-tenant persistent memory AI backend with Bearer JWT authentication, pgvector HNSW retrieval, entity knowledge graphs, episodic-to-semantic compaction, and GDPR erasure.',
@@ -159,7 +159,7 @@ export function createMetaRouter(deps: {
           post: { security: [], summary: 'WhatsApp Cloud API incoming messages webhook' },
         },
         '/api/users/{userId}/channels/link': {
-          post: { summary: 'Link a Telegram or WhatsApp account to sync with this MemoChat user' },
+          post: { summary: 'Link a Telegram or WhatsApp account to sync with this MemoKernel user' },
         },
         '/api/users/{userId}/files': {
           get: { summary: 'List original files stored in Cloudflare R2 Vault with presigned URLs' },

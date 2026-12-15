@@ -46,7 +46,7 @@ export class AsyncMemoryWorker {
       this.bullConnection = new Redis(redisUrl, {
         maxRetriesPerRequest: null,
       });
-      this.bullQueue = new Queue('memochat-memory-extraction', {
+      this.bullQueue = new Queue('memokernel-memory-extraction', {
         connection: this.bullConnection,
         defaultJobOptions: {
           attempts: 3,
@@ -56,7 +56,7 @@ export class AsyncMemoryWorker {
         },
       });
       this.bullWorker = new Worker(
-        'memochat-memory-extraction',
+        'memokernel-memory-extraction',
         async (job) => {
           const data = job.data as ExtractionJob;
           const outcome = await this.extractor.extractAndPersist(data);

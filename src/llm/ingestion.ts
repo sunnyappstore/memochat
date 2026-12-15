@@ -1,5 +1,6 @@
 import { SemanticMemoryCache } from '../cache/memoryCache.js';
 import { IMemoryStore } from '../db/store.js';
+import { assertSafeExternalUrl } from '../security/crypto.js';
 import { IEmbeddingProvider } from './embeddings.js';
 import { LLMRouter } from './router.js';
 import { LLMProviderMode, UserMemory } from '../types/index.js';
@@ -56,6 +57,26 @@ export class UrlIngestionService {
     private cache?: SemanticMemoryCache
   ) {}
 
+  private async safeFetch(rawUrl: string, timeoutMs = 10_000, maxRedirects = 3): Promise<Response> {
+    let currentUrl = rawUrl;
+    for (let hop = 0; hop <= maxRedirects; hop++) {
+      await assertSafeExternalUrl(currentUrl);
+      const res = await fetch(currentUrl, {
+        headers: { 'User-Agent': 'MemoKernelBot/2.1 (+https://memokernel.app)' },
+        redirect: 'manual',
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (res.status >= 300 && res.status < 400) {
+        const location = res.headers.get('location');
+        if (!location) return res;
+        currentUrl = new URL(location, currentUrl).toString();
+        continue;
+      }
+      return res;
+    }
+    throw new Error('Too many redirects while fetching URL');
+  }
+
   async ingestUrl(params: {
     userId: string;
     url: string;
@@ -64,6 +85,9 @@ export class UrlIngestionService {
     rawContentOverride?: string; // optional override for deterministic tests
   }): Promise<IngestedUrlResult> {
     const { userId, url, note = '', provider = 'gemini', rawContentOverride } = params;
+    if (!rawContentOverride) {
+      await assertSafeExternalUrl(url);
+    }
     const ytId = extractYouTubeVideoId(url);
     const sourceType: 'youtube' | 'webpage' = ytId ? 'youtube' : 'webpage';
 
@@ -86,10 +110,7 @@ export class UrlIngestionService {
       }
 
       if (!bodyText) {
-        const res = await fetch(url, {
-          headers: { 'User-Agent': 'MemoChatBot/2.1 (+https://memochat.app)' },
-          signal: AbortSignal.timeout(10_000),
-        });
+        const res = await this.safeFetch(url, 10_000);
         if (!res.ok) {
           throw new Error(`Failed to fetch URL (HTTP ${res.status})`);
         }

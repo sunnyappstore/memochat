@@ -1,7 +1,7 @@
 """
 QLoRA Fine-Tuning Script for Structured Per-User Memory Extraction
 Target Base Model: Qwen/Qwen2.5-7B-Instruct (or meta-llama/Meta-Llama-3.1-8B-Instruct)
-Deployment Target: Self-hosted vLLM OpenAI-compatible server (connected to MemoChat LLMRouter)
+Deployment Target: Self-hosted vLLM OpenAI-compatible server (connected to MemoKernel LLMRouter)
 
 Why fine-tune a small open-source model for memory extraction?
 At 60,000 - 70,000 consumer mobile users (~150k-300k chat turns/day):
@@ -23,7 +23,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--base_model", default="Qwen/Qwen2.5-7B-Instruct")
     parser.add_argument("--dataset_path", default="dataset_sample.jsonl")
-    parser.add_argument("--output_dir", default="./outputs/memochat-extractor-lora")
+    parser.add_argument("--output_dir", default="./outputs/memokernel-extractor-lora")
     parser.add_argument("--epochs", type=int, default=3)
     parser.add_argument("--lr", type=float, default=2e-4)
     args = parser.parse_args()

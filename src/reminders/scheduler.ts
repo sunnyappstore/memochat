@@ -37,6 +37,7 @@ export class ReminderSchedulerService {
   private deliveryHandler: ReminderDeliveryHandler | null = null;
   private onReminderChanged: ((reminder: Reminder, event: 'created' | 'snoozed' | 'cancelled') => Promise<void>) | null = null;
   private bullConnection: Redis | null = null;
+  private inboxRedis: Redis | null = null;
   private bullQueue: Queue | null = null;
   private bullWorker: Worker | null = null;
   private localTimer: NodeJS.Timeout | null = null;
@@ -46,10 +47,26 @@ export class ReminderSchedulerService {
   constructor(private store: IMemoryStore, redisUrl = config.REDIS_URL) {
     const isServerless = Boolean(process.env.VERCEL);
     const cleanUrl = redisUrl.trim();
-    if (cleanUrl && (cleanUrl.startsWith('redis://') || cleanUrl.startsWith('rediss://')) && !isServerless) {
+    const hasRedisUrl = Boolean(
+      cleanUrl && (cleanUrl.startsWith('redis://') || cleanUrl.startsWith('rediss://'))
+    );
+    if (hasRedisUrl) {
+      try {
+        this.inboxRedis = new Redis(cleanUrl, {
+          maxRetriesPerRequest: 2,
+          lazyConnect: true,
+        });
+        this.inboxRedis.on('error', (err: Error) => {
+          console.warn('[ReminderScheduler] Inbox Redis error:', err.message);
+        });
+      } catch {
+        this.inboxRedis = null;
+      }
+    }
+    if (hasRedisUrl && !isServerless) {
       this.mode = 'bullmq-redis';
       this.bullConnection = new Redis(cleanUrl, { maxRetriesPerRequest: null });
-      this.bullQueue = new Queue('memochat-reminders', {
+      this.bullQueue = new Queue('memokernel-reminders', {
         connection: this.bullConnection,
         defaultJobOptions: {
           attempts: 3,
@@ -59,7 +76,7 @@ export class ReminderSchedulerService {
         },
       });
       this.bullWorker = new Worker(
-        'memochat-reminders',
+        'memokernel-reminders',
         async (job) => {
           const data = job.data as { reminderId: string; userId: string; isFollowUp?: boolean };
           await this.fireReminder(data.reminderId, data.userId, Boolean(data.isFollowUp));
@@ -156,17 +173,28 @@ export class ReminderSchedulerService {
       followUpCount: nextFollowUpCount,
     });
 
-    // Record in web notification inbox
-    const list = this.webInbox.get(rem.userId) ?? [];
-    list.unshift({
+    // Record in web notification inbox (Redis-backed when configured, with local fallback)
+    const notification: ReminderNotification = {
       reminderId: rem.id,
       userId: rem.userId,
       title: rem.title,
       notes: rem.notes,
       isFollowUp,
       deliveredAt: now,
-    });
+    };
+    const list = this.webInbox.get(rem.userId) ?? [];
+    list.unshift(notification);
     this.webInbox.set(rem.userId, list.slice(0, 30));
+    if (this.inboxRedis) {
+      const inboxKey = `memokernel:v2:inbox:${rem.userId}`;
+      await this.inboxRedis
+        .multi()
+        .lpush(inboxKey, JSON.stringify(notification))
+        .ltrim(inboxKey, 0, 29)
+        .expire(inboxKey, 7 * 86_400)
+        .exec()
+        .catch(() => undefined);
+    }
     this.firedTotal++;
 
     if (this.deliveryHandler) {
@@ -211,6 +239,20 @@ export class ReminderSchedulerService {
     return this.webInbox.get(userId) ?? [];
   }
 
+  async getDeliveredNotificationsAsync(userId: string): Promise<ReminderNotification[]> {
+    if (this.inboxRedis) {
+      try {
+        const raw = await this.inboxRedis.lrange(`memokernel:v2:inbox:${userId}`, 0, 29);
+        if (raw.length > 0) {
+          return raw.map((item) => JSON.parse(item) as ReminderNotification);
+        }
+      } catch {
+        // fallback to in-memory inbox
+      }
+    }
+    return this.webInbox.get(userId) ?? [];
+  }
+
   getTelemetry() {
     return {
       mode: this.mode,
@@ -226,6 +268,7 @@ export class ReminderSchedulerService {
     if (this.bullWorker) await this.bullWorker.close().catch(() => undefined);
     if (this.bullQueue) await this.bullQueue.close().catch(() => undefined);
     if (this.bullConnection) await this.bullConnection.quit().catch(() => undefined);
+    if (this.inboxRedis) await this.inboxRedis.quit().catch(() => undefined);
   }
 
   private async enqueueDelayedJob(reminder: Reminder, isFollowUp: boolean): Promise<void> {

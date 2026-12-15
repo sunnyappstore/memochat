@@ -4,21 +4,19 @@ import { z } from 'zod';
 
 dotenv.config();
 
-const EnvSchema = z.object({
+const INSECURE_JWT_PLACEHOLDERS = new Set([
+  'replace-with-a-strong-64-char-random-secret-key',
+  'changeme',
+  'secret',
+  'memokernel-default-ephemeral-secret',
+]);
+
+const RawEnvSchema = z.object({
   PORT: z.coerce.number().default(3000),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   // Authentication & Security
-  JWT_SECRET: z
-    .string()
-    .optional()
-    .transform((v) =>
-      v && v.trim().length >= 16
-        ? v.trim()
-        : crypto
-            .createHash('sha256')
-            .update(v && v.trim().length > 0 ? v.trim() : 'memochat-default-ephemeral-secret')
-            .digest('hex')
-    ),
+  JWT_SECRET: z.string().optional().default(''),
+  TOKEN_ENCRYPTION_KEY: z.string().optional().default(''),
   JWT_EXPIRES_IN: z.string().default('7d'),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().default(60_000),
   RATE_LIMIT_MAX_REQUESTS: z.coerce.number().default(120),
@@ -33,7 +31,7 @@ const EnvSchema = z.object({
   // Storage & Distributed Infrastructure
   DATABASE_URL: z.string().optional().default(''),
   REDIS_URL: z.string().optional().default(''),
-  LOCAL_DATA_FILE: z.string().default('./data/memochat-store.json'),
+  LOCAL_DATA_FILE: z.string().default('./data/memokernel-store.json'),
   // Memory Compaction
   COMPACTION_MIN_EPISODIC: z.coerce.number().default(6),
   // Localization & Proactive Reminders
@@ -46,7 +44,8 @@ const EnvSchema = z.object({
   // WhatsApp Cloud API (Meta)
   WHATSAPP_ACCESS_TOKEN: z.string().optional().default(''),
   WHATSAPP_PHONE_NUMBER_ID: z.string().optional().default(''),
-  WHATSAPP_VERIFY_TOKEN: z.string().optional().default('memochat-whatsapp-verify'),
+  WHATSAPP_VERIFY_TOKEN: z.string().optional().default('memokernel-whatsapp-verify'),
+  WHATSAPP_APP_SECRET: z.string().optional().default(''),
   WHATSAPP_API_VERSION: z.string().default('v21.0'),
   // Cloudflare R2 Original File Vault (S3-compatible)
   R2_ACCOUNT_ID: z.string().optional().default(''),
@@ -65,5 +64,31 @@ const EnvSchema = z.object({
   GOOGLE_REDIRECT_URI: z.string().optional().default(''),
 });
 
-export const config = EnvSchema.parse(process.env);
-export type AppConfig = typeof config;
+export function parseConfig(env: NodeJS.ProcessEnv = process.env) {
+  const raw = RawEnvSchema.parse(env);
+  const trimmedJwt = raw.JWT_SECRET.trim();
+
+  if (raw.NODE_ENV === 'production') {
+    if (trimmedJwt.length < 32 || INSECURE_JWT_PLACEHOLDERS.has(trimmedJwt.toLowerCase())) {
+      throw new Error(
+        'FATAL: JWT_SECRET must be set to a strong secret (>= 32 chars) in production (NODE_ENV=production).'
+      );
+    }
+  }
+
+  const resolvedJwtSecret =
+    trimmedJwt.length >= 16
+      ? trimmedJwt
+      : crypto
+          .createHash('sha256')
+          .update(trimmedJwt.length > 0 ? trimmedJwt : 'memokernel-default-ephemeral-secret')
+          .digest('hex');
+
+  return {
+    ...raw,
+    JWT_SECRET: resolvedJwtSecret,
+  };
+}
+
+export const config = parseConfig(process.env);
+export type AppConfig = ReturnType<typeof parseConfig>;

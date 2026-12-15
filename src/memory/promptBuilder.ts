@@ -49,7 +49,7 @@ export function buildChatMessages(params: {
       : '';
 
   const systemPrompt = [
-    `You are MemoChat, a warm, concise, and intelligent personal AI memory & reminder assistant.`,
+    `You are MemoKernel, a warm, concise, and intelligent personal AI memory & reminder assistant.`,
     `You are chatting with ${user.name}. Current UTC time: ${new Date().toISOString()}.`,
     ``,
     `## Multilingual Fluency (English, বাংলা, Banglish)`,

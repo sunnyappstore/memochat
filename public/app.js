@@ -1,5 +1,5 @@
-const TOKEN_KEY = 'memochat_jwt_token';
-const THEME_KEY = 'memochat_theme';
+const TOKEN_KEY = 'memokernel_jwt_token';
+const THEME_KEY = 'memokernel_theme';
 
 let mediaRecorder = null;
 let recordedChunks = [];
@@ -197,7 +197,7 @@ function renderMessages() {
   if (state.messages.length === 0) {
     container.innerHTML = `
       <div class="empty-chat">
-        <img src="/logo.jpeg" alt="MemoChat" class="empty-logo" />
+        <img src="/logo.jpeg" alt="MemoKernel" class="empty-logo" />
         <h3>Welcome to Your AI Second Brain</h3>
         <p>Chat naturally in any language — or tap a quick starter below to try persistent memories, reminders, expenses, or voice notes.</p>
         <div class="quick-prompts">
@@ -685,7 +685,7 @@ async function loadHub() {
       $('gcalStatusBadge').className = `tag ${calData.connected ? 'tag-green' : 'tag-gold'}`;
       $('gcalStatusText').textContent = calData.connected
         ? `Synced with ${calData.googleEmail || 'Google Calendar'}${calData.lastSyncedAt ? ` (last: ${new Date(calData.lastSyncedAt).toLocaleTimeString()})` : ''}`
-        : 'Sync MemoChat reminders & Google Calendar events both ways automatically.';
+        : 'Sync MemoKernel reminders & Google Calendar events both ways automatically.';
       $('gcalConnectBtn').classList.toggle('hidden', Boolean(calData.connected));
       $('gcalSyncBtn').classList.toggle('hidden', !calData.connected);
       $('gcalDisconnectBtn').classList.toggle('hidden', !calData.connected);
@@ -1031,7 +1031,7 @@ $('copyMcpConfigBtn').addEventListener('click', async () => {
   const cfg = JSON.stringify(
     {
       mcpServers: {
-        memochat: {
+        memokernel: {
           url: `${window.location.origin}/api/mcp`,
           headers: { Authorization: `Bearer ${state.token}` },
         },

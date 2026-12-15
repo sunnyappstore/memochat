@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { BillingService } from '../billing/service.js';
 import { config } from '../config.js';
 import { IMemoryStore } from '../db/store.js';
 import { requireAuth, requireTenantAccess } from '../middleware/auth.js';
@@ -24,14 +25,15 @@ const SnoozeSchema = z.object({
 export function createRemindersRouter(deps: {
   store: IMemoryStore;
   scheduler: ReminderSchedulerService;
+  billing?: BillingService;
 }) {
   const api = Router();
-  const { store, scheduler } = deps;
+  const { store, scheduler, billing } = deps;
 
   api.get('/users/:userId/reminders', requireAuth, requireTenantAccess, async (req, res) => {
     const includeInactive = req.query.includeInactive === 'true';
     const reminders = await store.listReminders(req.params.userId, includeInactive);
-    const notifications = scheduler.getDeliveredNotifications(req.params.userId);
+    const notifications = await scheduler.getDeliveredNotificationsAsync(req.params.userId);
     res.json({
       reminders,
       notifications,
@@ -43,6 +45,16 @@ export function createRemindersRouter(deps: {
     const parsed = CreateReminderSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ error: 'Invalid reminder payload', details: parsed.error.flatten() });
+    }
+    if (billing) {
+      const quota = await billing.checkQuota(req.params.userId, 'reminders');
+      if (!quota.allowed) {
+        return res.status(402).json({
+          error: quota.reason,
+          code: 'QUOTA_EXCEEDED',
+          quota,
+        });
+      }
     }
     const reminder = await scheduler.createAndSchedule({
       userId: req.params.userId,

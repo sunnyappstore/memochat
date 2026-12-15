@@ -1,4 +1,4 @@
-# MemoChat — Persistent Per-User Memory AI Engine
+# MemoKernel — Persistent Per-User Memory AI Engine
 
 A production-grade **Node.js + TypeScript** persistent per-user memory architecture for consumer mobile AI chatbots (designed for **60,000–70,000+ iOS & Android users**).
 

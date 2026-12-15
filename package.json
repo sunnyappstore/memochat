@@ -1,5 +1,5 @@
 {
-  "name": "memochat-persistent-memory-ai",
+  "name": "memokernel-persistent-memory-ai",
   "version": "1.0.0",
   "description": "Production-grade Persistent Per-User Memory AI Chat Backend (Node.js/TypeScript + Gemini + Self-Hosted LLM Router + pgvector)",
   "type": "module",

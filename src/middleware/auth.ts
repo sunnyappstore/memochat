@@ -27,14 +27,14 @@ export function signAccessToken(user: Pick<UserProfile, 'id' | 'email' | 'role' 
   };
   const options: SignOptions = {
     expiresIn: config.JWT_EXPIRES_IN as SignOptions['expiresIn'],
-    issuer: 'memochat-api',
+    issuer: 'memokernel-api',
   };
   return jwt.sign(payload, config.JWT_SECRET, options);
 }
 
 export function verifyAccessToken(token: string): AuthPayload {
   const decoded = jwt.verify(token, config.JWT_SECRET, {
-    issuer: 'memochat-api',
+    issuer: 'memokernel-api',
   }) as AuthPayload;
   if (!decoded || typeof decoded.sub !== 'string') {
     throw new Error('Invalid token payload');

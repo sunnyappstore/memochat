@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { BillingService } from '../billing/service.js';
 import { SemanticMemoryCache } from '../cache/memoryCache.js';
 import { IMemoryStore } from '../db/store.js';
 import { IEmbeddingProvider } from '../llm/embeddings.js';
@@ -35,9 +36,10 @@ export function createMemoriesRouter(deps: {
   worker: AsyncMemoryWorker;
   compactor: MemoryCompactionService;
   cache: SemanticMemoryCache;
+  billing?: BillingService;
 }) {
   const api = Router();
-  const { store, embedder, worker, compactor, cache } = deps;
+  const { store, embedder, worker, compactor, cache, billing } = deps;
 
   api.get('/users/:userId/memories', requireAuth, requireTenantAccess, async (req, res) => {
     const includeInactive = req.query.includeInactive === 'true' || req.query.includeSuperseded === 'true';
@@ -60,6 +62,16 @@ export function createMemoriesRouter(deps: {
       return res.status(400).json({ error: 'Invalid memory payload', details: parsed.error.flatten() });
     }
     const { userId } = req.params;
+    if (billing) {
+      const quota = await billing.checkQuota(userId, 'memories');
+      if (!quota.allowed) {
+        return res.status(402).json({
+          error: quota.reason,
+          code: 'QUOTA_EXCEEDED',
+          quota,
+        });
+      }
+    }
     const embedding = await embedder.embed(parsed.data.content);
     const created = await store.createMemory({
       userId,

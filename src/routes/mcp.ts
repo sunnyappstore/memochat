@@ -14,7 +14,7 @@ const MCP_TOOLS = [
   {
     name: 'search_memories',
     description:
-      'Search the authenticated user’s persistent MemoChat memories and knowledge graph using hybrid vector + recency + importance ranking.',
+      'Search the authenticated user’s persistent MemoKernel memories and knowledge graph using hybrid vector + recency + importance ranking.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -26,7 +26,7 @@ const MCP_TOOLS = [
   },
   {
     name: 'save_memory',
-    description: 'Save a new persistent fact, preference, goal, constraint, or note to MemoChat.',
+    description: 'Save a new persistent fact, preference, goal, constraint, or note to MemoKernel.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -74,7 +74,7 @@ const MCP_TOOLS = [
   },
   {
     name: 'ingest_url',
-    description: 'Fetch, summarize, and save any web URL or YouTube video into the user’s MemoChat memory.',
+    description: 'Fetch, summarize, and save any web URL or YouTube video into the user’s MemoKernel memory.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -117,7 +117,7 @@ export async function handleMcpRpc(
         protocolVersion: '2024-11-05',
         capabilities: { tools: {} },
         serverInfo: {
-          name: 'memochat-mcp-server',
+          name: 'memokernel-mcp-server',
           version: '2.2.0',
         },
       },
@@ -249,7 +249,7 @@ export function createMcpRouter(deps: {
     res.json({
       protocol: 'MCP JSON-RPC 2.0 (Streamable HTTP)',
       endpoint: `${config.APP_BASE_URL.replace(/\/$/, '')}/api/mcp`,
-      authHeader: 'Authorization: Bearer <your_memochat_jwt>',
+      authHeader: 'Authorization: Bearer <your_memokernel_jwt>',
       tools: MCP_TOOLS.map((t) => t.name),
     });
   });
