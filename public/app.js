@@ -699,15 +699,33 @@ async function loadHub() {
 function renderChannels() {
   const list = $('channelsList');
   if (!list) return;
+  const badge = $('channelsStatusBadge');
+  if (badge) {
+    badge.textContent =
+      state.channels.length > 0 ? `${state.channels.length} Connected` : 'Multi-Channel';
+    badge.className = `tag ${state.channels.length > 0 ? 'tag-green' : 'tag-gold'}`;
+  }
   if (state.channels.length === 0) {
-    list.innerHTML = `<div class="empty-list" style="padding:8px;">No messaging channels linked yet.</div>`;
+    list.innerHTML = `<div class="channel-empty">No messaging accounts linked yet.</div>`;
     return;
   }
   list.innerHTML = state.channels
-    .map(
-      (c) =>
-        `<div class="mem-footer"><span><strong>${escapeHtml(c.platform)}</strong>: ${escapeHtml(c.externalId)}</span><span>Synced</span></div>`
-    )
+    .map((c) => {
+      const isTg = c.platform === 'telegram';
+      const label = isTg ? 'Telegram' : 'WhatsApp';
+      const icon = isTg ? '✈️' : '💬';
+      return `
+        <div class="channel-item">
+          <div class="channel-item-left">
+            <span class="channel-item-icon ${isTg ? 'tg' : 'wa'}">${icon}</span>
+            <div class="channel-item-meta">
+              <div class="channel-item-name">${label}</div>
+              <div class="channel-item-id">${escapeHtml(c.externalId)}</div>
+            </div>
+          </div>
+          <span class="channel-synced-pill"><span class="sync-dot"></span>Synced</span>
+        </div>`;
+    })
     .join('');
 }
 
@@ -1009,19 +1027,51 @@ $('ingestUrlForm').addEventListener('submit', async (e) => {
   }
 });
 
+document.querySelectorAll('.channel-plat-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const plat = btn.dataset.platform || 'telegram';
+    $('channelPlatform').value = plat;
+    document.querySelectorAll('.channel-plat-btn').forEach((b) => {
+      const active = b.dataset.platform === plat;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-selected', String(active));
+    });
+    const input = $('channelExternalId');
+    const hint = $('channelInputHint');
+    if (plat === 'whatsapp') {
+      input.placeholder = 'WhatsApp number (e.g. +8801XXXXXXXXX)';
+      hint.innerHTML = 'Include full country code without spaces or dashes.';
+    } else {
+      input.placeholder = 'Telegram Chat ID (e.g. 6465901679)';
+      hint.innerHTML =
+        'Get your Chat ID from <code>@userinfobot</code> · Bot: <a href="https://t.me/memokernel_2026_bot" target="_blank" rel="noreferrer">@memokernel_2026_bot</a>';
+    }
+    input.focus();
+  });
+});
+
 $('linkChannelForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const platform = $('channelPlatform').value;
   const externalId = $('channelExternalId').value.trim();
   if (!externalId) return;
   try {
-    await apiFetch(`/api/users/${state.user.id}/channels/link`, {
+    const res = await apiFetch(`/api/users/${state.user.id}/channels/link`, {
       method: 'POST',
       body: JSON.stringify({ platform, externalId }),
     });
     $('channelExternalId').value = '';
-    showToast(`Linked ${platform} account`);
-    await loadHub();
+    showToast(
+      res.mergedFromUserId
+        ? `Linked ${platform} & merged previous history`
+        : `Linked ${platform} account`
+    );
+    await Promise.all([
+      loadHub(),
+      ...(res.mergedFromUserId
+        ? [loadConversations(), loadMemories(), loadReminders(), loadFinance()]
+        : []),
+    ]);
   } catch (err) {
     showToast(err.message);
   }

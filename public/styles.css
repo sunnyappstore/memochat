@@ -1191,6 +1191,214 @@ body {
   margin-top: 10px;
 }
 
+/* ---------- Professional Messaging Channels Sync Card ---------- */
+.channel-sync-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.channel-sync-header {
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.channel-sync-sub {
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+
+.channel-platform-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+}
+
+.channel-plat-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.channel-plat-btn:hover {
+  color: var(--ink-primary);
+}
+
+.channel-plat-btn.active {
+  background: var(--bg-surface);
+  color: var(--green-primary-deep);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+.channel-link-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.channel-input-group {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.channel-input-group input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  font-size: 0.8rem;
+  border-radius: 9px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+  color: var(--ink-primary);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.channel-input-group input:focus {
+  border-color: var(--green-primary);
+  box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.12);
+}
+
+.channel-link-submit {
+  padding: 0 14px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.channel-input-hint {
+  font-size: 0.71rem;
+  color: var(--ink-muted);
+  line-height: 1.4;
+}
+
+.channel-input-hint code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.69rem;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--bg-canvas);
+  color: var(--ink-secondary);
+}
+
+.channel-input-hint a {
+  color: var(--green-primary-dark);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.channel-input-hint a:hover {
+  text-decoration: underline;
+}
+
+.channel-linked-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.channel-empty {
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+  padding: 8px 4px 2px;
+}
+
+.channel-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+}
+
+.channel-item-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.channel-item-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+.channel-item-icon.tg {
+  background: rgba(14, 165, 233, 0.12);
+}
+
+.channel-item-icon.wa {
+  background: rgba(22, 163, 74, 0.14);
+}
+
+.channel-item-meta {
+  min-width: 0;
+}
+
+.channel-item-name {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  line-height: 1.2;
+}
+
+.channel-item-id {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.71rem;
+  color: var(--ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.channel-synced-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.69rem;
+  font-weight: 600;
+  color: var(--green-primary-deep);
+  background: var(--green-soft);
+  border: 1px solid var(--green-border);
+  flex-shrink: 0;
+}
+
+.sync-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--green-primary);
+}
+
 /* ---------- Dark Mode Palette (Obsidian Emerald & Warm Gold) ---------- */
 [data-theme='dark'] {
   --bg-canvas: #09110d;

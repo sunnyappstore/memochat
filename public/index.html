@@ -427,22 +427,53 @@
 
         <!-- Channels, MCP & Billing Hub Tab -->
         <div id="tabPanelHub" class="inspector-body hidden">
-          <div class="mem-card">
-            <div class="mem-card-top">
-              <strong>Telegram &amp; WhatsApp Sync</strong>
-              <span class="tag tag-green">Multi-Channel</span>
+          <div class="mem-card channel-sync-card">
+            <div class="mem-card-top channel-sync-header">
+              <div>
+                <strong>Messaging Channels</strong>
+                <div class="channel-sync-sub">Sync chats, voice notes &amp; reminders</div>
+              </div>
+              <span class="tag tag-green" id="channelsStatusBadge">Multi-Channel</span>
             </div>
-            <form id="linkChannelForm" class="add-memory-form" style="margin-top:8px;">
-              <div class="add-memory-row">
-                <select id="channelPlatform">
-                  <option value="telegram">Telegram</option>
-                  <option value="whatsapp">WhatsApp</option>
-                </select>
-                <input id="channelExternalId" type="text" required placeholder="Chat ID or +14155550199" />
-                <button type="submit" class="btn-primary btn-xs">Link</button>
+
+            <div class="channel-platform-tabs" role="tablist" aria-label="Messaging Platform">
+              <button
+                type="button"
+                class="channel-plat-btn active"
+                data-platform="telegram"
+                aria-selected="true"
+              >
+                <span>✈️</span> Telegram
+              </button>
+              <button
+                type="button"
+                class="channel-plat-btn"
+                data-platform="whatsapp"
+                aria-selected="false"
+              >
+                <span>💬</span> WhatsApp
+              </button>
+            </div>
+
+            <form id="linkChannelForm" class="channel-link-form">
+              <input id="channelPlatform" type="hidden" value="telegram" />
+              <div class="channel-input-group">
+                <input
+                  id="channelExternalId"
+                  type="text"
+                  required
+                  autocomplete="off"
+                  placeholder="Telegram Chat ID (e.g. 6465901679)"
+                />
+                <button type="submit" class="btn-primary btn-xs channel-link-submit">Link</button>
+              </div>
+              <div id="channelInputHint" class="channel-input-hint">
+                Get your Chat ID from <code>@userinfobot</code> · Bot:
+                <a href="https://t.me/memokernel_2026_bot" target="_blank" rel="noreferrer">@memokernel_2026_bot</a>
               </div>
             </form>
-            <div id="channelsList" class="card-stack" style="margin-top:8px;"></div>
+
+            <div id="channelsList" class="channel-linked-list"></div>
           </div>
 
           <div class="mem-card">
