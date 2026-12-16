@@ -172,6 +172,21 @@ export class PostgresPgVectorStore implements IMemoryStore {
     return (rowCount ?? 0) > 0;
   }
 
+  async updateUserProfile(
+    userId: string,
+    updates: { name?: string; bio?: string }
+  ): Promise<UserProfile | null> {
+    const existing = await this.getUser(userId);
+    if (!existing) return null;
+    const nextName = updates.name !== undefined ? updates.name.trim() : existing.name;
+    const nextBio = updates.bio !== undefined ? updates.bio.trim() : existing.bio;
+    await this.pool.query(
+      'UPDATE users SET name = $1, bio = $2, updated_at = NOW() WHERE id = $3',
+      [nextName, nextBio, userId]
+    );
+    return this.getUser(userId);
+  }
+
   async purgeUserData(userId: string): Promise<boolean> {
     const existing = await this.getUser(userId);
     if (!existing) return false;

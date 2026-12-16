@@ -164,6 +164,23 @@ export class LocalJsonVectorStore implements IMemoryStore {
     return true;
   }
 
+  async updateUserProfile(
+    userId: string,
+    updates: { name?: string; bio?: string }
+  ): Promise<UserProfile | null> {
+    const found = this.data.users.find((u) => u.id === userId);
+    if (!found) return null;
+    if (updates.name !== undefined) {
+      found.name = updates.name.trim();
+    }
+    if (updates.bio !== undefined) {
+      found.bio = updates.bio.trim();
+    }
+    await this.persist();
+    const { passwordHash: _ph, ...profile } = found;
+    return profile;
+  }
+
   async purgeUserData(userId: string): Promise<boolean> {
     const exists = this.data.users.some((u) => u.id === userId);
     if (!exists) return false;

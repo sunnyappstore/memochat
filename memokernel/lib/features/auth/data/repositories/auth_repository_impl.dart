@@ -76,18 +76,43 @@ class AuthRepositoryImpl implements AuthRepository {
     }
   }
 
+  String _generateDefaultName(String email) {
+    final localPart = email.split('@').first;
+    final cleaned = localPart
+        .replaceAll(RegExp(r'[._-]+'), ' ')
+        .replaceAll(RegExp(r'[^a-zA-Z\s]'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    if (cleaned.length >= 2) {
+      final parts = cleaned.split(' ').take(3).map(
+            (part) => part.isEmpty
+                ? ''
+                : '${part[0].toUpperCase()}${part.substring(1).toLowerCase()}',
+          );
+      final joined = parts.join(' ').trim();
+      if (joined.length >= 2) {
+        return joined.length > 40 ? joined.substring(0, 40) : joined;
+      }
+    }
+    final suffix = (DateTime.now().millisecondsSinceEpoch % 9000) + 1000;
+    return 'MemoUser $suffix';
+  }
+
   @override
   Future<ApiResult<AuthSessionModel>> register({
-    required String name,
+    String? name,
     required String email,
     required String password,
     String? timezone,
   }) async {
     try {
+      final trimmedName = name?.trim() ?? '';
+      final resolvedName =
+          trimmedName.length >= 2 ? trimmedName : _generateDefaultName(email.trim());
       final data = await _dioClient.post(
         ApiEndpoints.register,
         data: {
-          'name': name.trim(),
+          'name': resolvedName,
           'email': email.trim(),
           'password': password,
           if (timezone != null && timezone.isNotEmpty) 'timezone': timezone,
@@ -102,6 +127,35 @@ class AuthRepositoryImpl implements AuthRepository {
       await _tokenStorage.saveToken(session.token);
       await _revenueCat.logInUser(session.user.id);
       return ApiSuccess(session);
+    } on ApiException catch (e) {
+      return ApiFailure(e);
+    } catch (e) {
+      return ApiFailure(UnknownNetworkException(message: e.toString()));
+    }
+  }
+
+  @override
+  Future<ApiResult<UserModel>> updateProfile({
+    required String name,
+    String? bio,
+  }) async {
+    try {
+      final data = await _dioClient.patch(
+        ApiEndpoints.me,
+        data: {
+          'name': name.trim(),
+          if (bio != null) 'bio': bio.trim(),
+        },
+      );
+      final user = UserModel.fromJson(
+        (data['user'] is Map<String, dynamic>) ? data['user'] as Map<String, dynamic> : const {},
+      );
+      if (user.id.isEmpty) {
+        return const ApiFailure(
+          ServerException(message: 'Invalid profile update response from server.'),
+        );
+      }
+      return ApiSuccess(user);
     } on ApiException catch (e) {
       return ApiFailure(e);
     } catch (e) {

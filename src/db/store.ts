@@ -127,6 +127,10 @@ export interface IMemoryStore {
   getUserByEmail(email: string): Promise<UserRecord | null>;
   listUsers(): Promise<UserProfile[]>;
   updateUserTimezone(userId: string, timezone: string): Promise<boolean>;
+  updateUserProfile(
+    userId: string,
+    updates: { name?: string; bio?: string }
+  ): Promise<UserProfile | null>;
   purgeUserData(userId: string): Promise<boolean>;
   mergeUserData(sourceUserId: string, targetUserId: string): Promise<void>;
 

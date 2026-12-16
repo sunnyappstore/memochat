@@ -9,10 +9,14 @@ abstract interface class AuthRepository {
     String? timezone,
   });
   Future<ApiResult<AuthSessionModel>> register({
-    required String name,
+    String? name,
     required String email,
     required String password,
     String? timezone,
+  });
+  Future<ApiResult<UserModel>> updateProfile({
+    required String name,
+    String? bio,
   });
   Future<ApiResult<void>> logout();
   Future<ApiResult<void>> purgeAccount();

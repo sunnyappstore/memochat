@@ -25,6 +25,70 @@ class HubPage extends StatelessWidget {
     }
   }
 
+  void _openEditProfileDialog(BuildContext context) {
+    final nameCtrl = TextEditingController(text: user.name);
+    final bioCtrl = TextEditingController(text: user.bio);
+    final formKey = GlobalKey<FormState>();
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit Profile'),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: nameCtrl,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Display Name',
+                  prefixIcon: Icon(Icons.person_outline_rounded),
+                ),
+                validator: (v) {
+                  if (v == null || v.trim().length < 2) {
+                    return 'Name must be at least 2 characters';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: bioCtrl,
+                maxLines: 2,
+                maxLength: 240,
+                decoration: const InputDecoration(
+                  labelText: 'Bio (Optional)',
+                  prefixIcon: Icon(Icons.info_outline_rounded),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (!(formKey.currentState?.validate() ?? false)) return;
+              context.read<AuthBloc>().add(
+                    AuthProfileUpdateRequested(
+                      name: nameCtrl.text.trim(),
+                      bio: bioCtrl.text.trim(),
+                    ),
+                  );
+              Navigator.pop(ctx);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _confirmGdprErase(BuildContext context) {
     showDialog<void>(
       context: context,
@@ -67,7 +131,24 @@ class HubPage extends StatelessWidget {
           ),
         ],
       ),
-      body: BlocConsumer<HubBloc, HubState>(
+      body: BlocListener<AuthBloc, AuthState>(
+        listener: (context, authState) {
+          if (authState is AuthAuthenticated) {
+            if (authState.profileFeedback != null && authState.profileFeedback!.isNotEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(authState.profileFeedback!)),
+              );
+            } else if (authState.profileError != null && authState.profileError!.isNotEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(authState.profileError!),
+                  backgroundColor: AppColors.danger,
+                ),
+              );
+            }
+          }
+        },
+        child: BlocConsumer<HubBloc, HubState>(
         listener: (context, state) {
           if (state.launchUrl != null && state.launchUrl!.isNotEmpty) {
             _launchExternal(context, state.launchUrl!);
@@ -114,10 +195,26 @@ class HubPage extends StatelessWidget {
                       child: Text(user.initials),
                     ),
                     title: Text(user.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text('${user.email} · ${user.timezone}'),
-                    trailing: TextButton(
-                      onPressed: () => context.read<AuthBloc>().add(const AuthLogoutRequested()),
-                      child: const Text('Sign Out'),
+                    subtitle: Text(
+                      user.bio.isNotEmpty
+                          ? '${user.bio}\n${user.email} · ${user.timezone}'
+                          : '${user.email} · ${user.timezone}',
+                    ),
+                    isThreeLine: user.bio.isNotEmpty,
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          onPressed: () => _openEditProfileDialog(context),
+                          icon: const Icon(Icons.edit_outlined, size: 20),
+                          tooltip: 'Edit Profile',
+                        ),
+                        TextButton(
+                          onPressed: () =>
+                              context.read<AuthBloc>().add(const AuthLogoutRequested()),
+                          child: const Text('Sign Out'),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -364,6 +461,7 @@ class HubPage extends StatelessWidget {
             ),
           );
         },
+        ),
       ),
     );
   }

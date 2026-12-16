@@ -9,10 +9,34 @@ import { isValidTimezone } from '../reminders/timezone.js';
 const RegisterSchema = z.object({
   email: z.string().email().max(120),
   password: z.string().min(8).max(128),
-  name: z.string().min(2).max(80),
+  name: z.string().max(80).optional(),
   bio: z.string().max(240).optional().default(''),
   timezone: z.string().max(64).optional(),
 });
+
+const UpdateProfileSchema = z.object({
+  name: z.string().trim().min(2).max(80).optional(),
+  bio: z.string().trim().max(240).optional(),
+});
+
+function generateDefaultDisplayName(email: string): string {
+  const localPart = email.split('@')[0] ?? '';
+  const cleaned = localPart
+    .replace(/[._-]+/g, ' ')
+    .replace(/[^a-zA-Z\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (cleaned.length >= 2) {
+    return cleaned
+      .split(' ')
+      .slice(0, 3)
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+      .join(' ')
+      .slice(0, 40);
+  }
+  const suffix = Math.floor(1000 + Math.random() * 9000);
+  return `MemoUser ${suffix}`;
+}
 
 const LoginSchema = z.object({
   email: z.string().email(),
@@ -38,6 +62,8 @@ export function createAuthRouter(deps: {
     }
 
     const { email, password, name, bio, timezone } = parsed.data;
+    const resolvedName =
+      name && name.trim().length >= 2 ? name.trim() : generateDefaultDisplayName(email);
     const existing = await store.getUserByEmail(email);
     if (existing) {
       return res.status(409).json({ error: 'An account with this email already exists', code: 'EMAIL_EXISTS' });
@@ -47,7 +73,7 @@ export function createAuthRouter(deps: {
     const user = await store.createUser({
       email,
       passwordHash,
-      name,
+      name: resolvedName,
       bio,
       avatarColor: '#15803d',
       timezone: isValidTimezone(timezone) ? timezone.trim() : 'UTC',
@@ -90,6 +116,21 @@ export function createAuthRouter(deps: {
       return res.status(404).json({ error: 'User not found' });
     }
     return res.json({ user });
+  });
+
+  api.patch('/auth/me', requireAuth, async (req, res) => {
+    const parsed = UpdateProfileSchema.safeParse(req.body);
+    if (!parsed.success || (parsed.data.name === undefined && parsed.data.bio === undefined)) {
+      return res.status(400).json({
+        error: 'Provide a valid name (2-80 chars) or bio (max 240 chars)',
+        details: parsed.success ? undefined : parsed.error.flatten(),
+      });
+    }
+    const updated = await store.updateUserProfile(req.authUser!.sub, parsed.data);
+    if (!updated) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    return res.json({ user: updated });
   });
 
   api.patch('/auth/me/timezone', requireAuth, async (req, res) => {

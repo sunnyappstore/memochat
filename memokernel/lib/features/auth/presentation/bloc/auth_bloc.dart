@@ -30,13 +30,13 @@ final class AuthLoginRequested extends AuthEvent {
 }
 
 final class AuthRegisterRequested extends AuthEvent {
-  final String name;
+  final String? name;
   final String email;
   final String password;
   final String? timezone;
 
   const AuthRegisterRequested({
-    required this.name,
+    this.name,
     required this.email,
     required this.password,
     this.timezone,
@@ -44,6 +44,19 @@ final class AuthRegisterRequested extends AuthEvent {
 
   @override
   List<Object?> get props => [name, email, password, timezone];
+}
+
+final class AuthProfileUpdateRequested extends AuthEvent {
+  final String name;
+  final String? bio;
+
+  const AuthProfileUpdateRequested({
+    required this.name,
+    this.bio,
+  });
+
+  @override
+  List<Object?> get props => [name, bio];
 }
 
 final class AuthLogoutRequested extends AuthEvent {
@@ -71,10 +84,19 @@ final class AuthLoading extends AuthState {
 
 final class AuthAuthenticated extends AuthState {
   final UserModel user;
-  const AuthAuthenticated(this.user);
+  final bool isUpdatingProfile;
+  final String? profileFeedback;
+  final String? profileError;
+
+  const AuthAuthenticated(
+    this.user, {
+    this.isUpdatingProfile = false,
+    this.profileFeedback,
+    this.profileError,
+  });
 
   @override
-  List<Object?> get props => [user];
+  List<Object?> get props => [user, isUpdatingProfile, profileFeedback, profileError];
 }
 
 final class AuthUnauthenticated extends AuthState {
@@ -93,6 +115,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthCheckRequested>(_onCheck);
     on<AuthLoginRequested>(_onLogin);
     on<AuthRegisterRequested>(_onRegister);
+    on<AuthProfileUpdateRequested>(_onUpdateProfile);
     on<AuthLogoutRequested>(_onLogout);
     on<AuthPurgeAccountRequested>(_onPurge);
   }
@@ -136,6 +159,33 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     result.when(
       success: (session) => emit(AuthAuthenticated(session.user)),
       failure: (err) => emit(AuthUnauthenticated(errorMessage: err.message)),
+    );
+  }
+
+  Future<void> _onUpdateProfile(
+    AuthProfileUpdateRequested event,
+    Emitter<AuthState> emit,
+  ) async {
+    final current = state;
+    if (current is! AuthAuthenticated) return;
+    emit(AuthAuthenticated(current.user, isUpdatingProfile: true));
+    final result = await _authRepository.updateProfile(
+      name: event.name,
+      bio: event.bio,
+    );
+    result.when(
+      success: (updatedUser) => emit(
+        AuthAuthenticated(
+          updatedUser,
+          profileFeedback: 'Profile updated successfully.',
+        ),
+      ),
+      failure: (err) => emit(
+        AuthAuthenticated(
+          current.user,
+          profileError: err.message,
+        ),
+      ),
     );
   }
 
