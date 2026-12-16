@@ -768,7 +768,30 @@ async function loadHub() {
       $('mcpEndpointCode').textContent = `${window.location.origin}/api/mcp`;
     }
     if ($('currentPlanBadge') && state.subscription) {
-      $('currentPlanBadge').textContent = state.subscription.plan.toUpperCase();
+      const planLabel = state.subscription.plan.replace(/_/g, ' ').toUpperCase();
+      const isPro = state.subscription.plan !== 'free' && state.subscription.status === 'active';
+      $('currentPlanBadge').textContent = planLabel;
+      $('currentPlanBadge').className = `tag ${isPro ? 'tag-green' : 'tag-gold'}`;
+      if ($('subscriptionStatusText')) {
+        $('subscriptionStatusText').textContent = isPro
+          ? 'Your Pro subscription is active across Web, Mobile App & Telegram (Unlimited AI chat, memories, reminders & Cloud Vault).'
+          : 'Download the MemoKernel mobile app and sign in with this same email to upgrade — Pro syncs instantly across Web, Mobile & Telegram.';
+      }
+      if ($('storeUpgradeButtons')) {
+        $('storeUpgradeButtons').classList.toggle('hidden', isPro);
+      }
+      const links = subData.storeLinks || {};
+      if ($('googlePlayUpgradeLink') && links.googlePlayUrl) {
+        $('googlePlayUpgradeLink').href = links.googlePlayUrl;
+      }
+      if ($('appStoreUpgradeLink')) {
+        if (links.appStoreUrl) {
+          $('appStoreUpgradeLink').href = links.appStoreUrl;
+          $('appStoreUpgradeLink').classList.remove('hidden');
+        } else {
+          $('appStoreUpgradeLink').classList.add('hidden');
+        }
+      }
     }
     if ($('gcalStatusBadge') && calData) {
       $('gcalStatusBadge').textContent = calData.connected ? 'Connected' : 'Not Connected';

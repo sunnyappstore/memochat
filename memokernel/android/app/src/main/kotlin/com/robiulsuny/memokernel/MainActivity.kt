@@ -1,4 +1,4 @@
-package com.example.memokernel
+package com.robiulsuny.memokernel
 
 import io.flutter.embedding.android.FlutterFragmentActivity
 

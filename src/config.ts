@@ -57,6 +57,10 @@ const RawEnvSchema = z.object({
   LOCAL_VAULT_DIR: z.string().default('./data/vault'),
   // Billing & Subscriptions (RevenueCat — Google Play & App Store In-App Subscriptions)
   APP_BASE_URL: z.string().default('http://localhost:3000'),
+  GOOGLE_PLAY_APP_URL: z
+    .string()
+    .default('https://play.google.com/store/apps/details?id=com.robiulsuny.memokernel'),
+  APPLE_APP_STORE_URL: z.string().optional().default(''),
   REVENUECAT_WEBHOOK_SECRET: z.string().optional().default(''),
   REVENUECAT_PRO_MONTHLY_PRODUCT_ID: z.string().default('memokernel_pro_monthly'),
   REVENUECAT_PRO_YEARLY_PRODUCT_ID: z.string().default('memokernel_pro_yearly'),

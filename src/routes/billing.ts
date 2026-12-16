@@ -26,6 +26,10 @@ export function createBillingRouter(deps: { store: IMemoryStore; billing: Billin
     res.json({
       plans: Object.values(BILLING_PLANS),
       providers: billing.getStatus(),
+      storeLinks: {
+        googlePlayUrl: config.GOOGLE_PLAY_APP_URL,
+        appStoreUrl: config.APPLE_APP_STORE_URL,
+      },
     });
   });
 
@@ -35,6 +39,10 @@ export function createBillingRouter(deps: { store: IMemoryStore; billing: Billin
       subscription,
       plans: Object.values(BILLING_PLANS),
       providers: billing.getStatus(),
+      storeLinks: {
+        googlePlayUrl: config.GOOGLE_PLAY_APP_URL,
+        appStoreUrl: config.APPLE_APP_STORE_URL,
+      },
     });
   });
 

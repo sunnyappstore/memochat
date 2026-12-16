@@ -238,6 +238,33 @@ export class TelegramClient {
     return true;
   }
 
+  async sendUpgradePrompt(chatId: string, text: string): Promise<boolean> {
+    if (!this.isConfigured()) return false;
+    const buttons: Array<{ text: string; url: string }> = [];
+    if (config.GOOGLE_PLAY_APP_URL) {
+      buttons.push({ text: '📱 Get on Google Play', url: config.GOOGLE_PLAY_APP_URL });
+    }
+    if (config.APPLE_APP_STORE_URL) {
+      buttons.push({ text: '🍎 Get on App Store', url: config.APPLE_APP_STORE_URL });
+    }
+    const url = `https://api.telegram.org/bot${this.token}/sendMessage`;
+    const res = await telegramFetchWithRetry(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text: markdownToTelegramHtml(text.slice(0, 4096)),
+        parse_mode: 'HTML',
+        ...(buttons.length > 0 ? { reply_markup: { inline_keyboard: [buttons] } } : {}),
+      }),
+    });
+    if (!res.ok) {
+      console.error('[TelegramClient] sendUpgradePrompt failed:', res.status, await res.text());
+      return this.sendMessage(chatId, text);
+    }
+    return true;
+  }
+
   async answerCallbackQuery(callbackQueryId: string, text: string): Promise<boolean> {
     if (!this.isConfigured() || !callbackQueryId) return false;
     const url = `https://api.telegram.org/bot${this.token}/answerCallbackQuery`;
@@ -640,9 +667,23 @@ export class UnifiedChannelOrchestrator {
         `Welcome ${user.name}! I'm MemoKernel — your AI Second Brain & Reminder Assistant.`,
         `• Text or send a voice note naturally (e.g. "Remind me about the client call tomorrow at 9 AM").`,
         `• Send photos or PDFs (receipts, invoices, notes) to archive in your Vault & make them searchable.`,
-        `• Commands: /reminders, /memories, /finance, /timezone Asia/Dhaka, /done, /snooze 60`,
+        `• Commands: /reminders, /memories, /finance, /pro, /timezone Asia/Dhaka, /done, /snooze 60`,
       ].join('\n');
       const delivered = await this.sendPlatformMessage(msg.platform, msg.externalId, replyText);
+      return { userId: user.id, conversationId: conversation.id, replyText, delivered };
+    }
+
+    if (rawText.startsWith('/pro') || rawText.startsWith('/upgrade')) {
+      const replyText = [
+        `✨ **Upgrade to MemoKernel Pro**`,
+        `Download the MemoKernel mobile app from Google Play or the App Store, sign in (and tap "Connect Telegram" in Hub if not already linked), and unlock:`,
+        `• Unlimited AI chat across Mobile, Web & Telegram\n• Unlimited persistent memories & reminders\n• 10 GB Encrypted Cloud Vault`,
+        `Once you subscribe in the app, Pro activates automatically here in Telegram and on Web!`,
+      ].join('\n\n');
+      const delivered =
+        msg.platform === 'telegram'
+          ? await this.deps.telegram.sendUpgradePrompt(msg.externalId, replyText)
+          : await this.sendPlatformMessage(msg.platform, msg.externalId, replyText);
       return { userId: user.id, conversationId: conversation.id, replyText, delivered };
     }
 
@@ -744,10 +785,13 @@ export class UnifiedChannelOrchestrator {
       const quota = await this.deps.billing.checkQuota(user.id, 'messages');
       if (!quota.allowed) {
         const replyText = [
-          `⚡ You've used all ${quota.limit} free AI messages for today.`,
-          `Upgrade to MemoKernel Pro inside the MemoKernel mobile app for unlimited AI chat, memories, reminders & 10 GB Cloud Vault!`,
+          `⚡ You've used all **${quota.limit} free AI messages** for today.`,
+          `Download the **MemoKernel** app below and upgrade to **Pro** — your subscription syncs instantly across Mobile, Web & Telegram!`,
         ].join('\n\n');
-        const delivered = await this.sendPlatformMessage(msg.platform, msg.externalId, replyText);
+        const delivered =
+          msg.platform === 'telegram'
+            ? await this.deps.telegram.sendUpgradePrompt(msg.externalId, replyText)
+            : await this.sendPlatformMessage(msg.platform, msg.externalId, replyText);
         return { userId: user.id, conversationId: conversation.id, replyText, delivered };
       }
     }

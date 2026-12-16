@@ -533,8 +533,26 @@
               <strong>Subscription Plan</strong>
               <span class="tag tag-green" id="currentPlanBadge">FREE</span>
             </div>
-            <div class="mem-content" style="font-size:0.78rem;margin-top:6px;">
-              Subscriptions are managed securely via Google Play &amp; App Store (RevenueCat) in the MemoKernel mobile app.
+            <div class="mem-content" id="subscriptionStatusText" style="font-size:0.78rem;margin-top:6px;">
+              Download the MemoKernel mobile app and sign in with this same email to upgrade — Pro syncs instantly across Web, Mobile &amp; Telegram.
+            </div>
+            <div id="storeUpgradeButtons" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+              <a
+                id="googlePlayUpgradeLink"
+                href="https://play.google.com/store/apps/details?id=com.robiulsuny.memokernel"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn btn-primary btn-xs"
+                style="text-decoration:none;flex:1;text-align:center;"
+              >📱 Get on Google Play</a>
+              <a
+                id="appStoreUpgradeLink"
+                href="#"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn btn-ghost btn-xs hidden"
+                style="text-decoration:none;flex:1;text-align:center;"
+              >🍎 App Store</a>
             </div>
           </div>
         </div>
