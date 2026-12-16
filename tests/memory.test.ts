@@ -34,6 +34,7 @@ import { AsyncMemoryWorker } from '../src/memory/worker.js';
 import { signAccessToken, verifyAccessToken } from '../src/middleware/auth.js';
 import { StudyQuizService } from '../src/quiz/generator.js';
 import { ReminderSchedulerService, computeNextOccurrence } from '../src/reminders/scheduler.js';
+import { verifyRevenueCatAuthHeader } from '../src/routes/billing.js';
 import { computeFinanceSummary } from '../src/routes/finance.js';
 import { handleMcpRpc } from '../src/routes/mcp.js';
 import { CloudflareR2VaultService } from '../src/storage/r2Vault.js';
@@ -527,13 +528,32 @@ describe('Enterprise Persistent Memory Engine', () => {
       (listFilesRes as { result?: { content: Array<{ text: string }> } }).result?.content[0].text
     ).toContain('prescription.pdf');
 
-    // 4. Billing (Stripe Global USD/EUR)
+    // 4. Billing (RevenueCat Mobile In-App Subscriptions)
     const billing = new BillingService(store);
     expect((await store.getSubscription(user.id)).plan).toBe('free');
-    const activated = await billing.activateSubscription(user.id, 'pro_yearly', 'stripe', 'cs_live_001');
-    expect(activated.plan).toBe('pro_yearly');
-    expect(activated.provider).toBe('stripe');
-    expect(activated.currentPeriodEnd).toBeTruthy();
+    const rcPurchase = await billing.handleRevenueCatEvent({
+      type: 'INITIAL_PURCHASE',
+      id: 'rc_evt_001',
+      app_user_id: user.id,
+      product_id: 'memokernel_pro_yearly',
+      expiration_at_ms: Date.now() + 365 * 86_400_000,
+    });
+    expect(rcPurchase.handled).toBe(true);
+    expect(rcPurchase.subscription?.plan).toBe('pro_yearly');
+    expect(rcPurchase.subscription?.provider).toBe('revenuecat');
+    expect(rcPurchase.subscription?.currentPeriodEnd).toBeTruthy();
+
+    // RevenueCat webhook secret verification
+    expect(verifyRevenueCatAuthHeader('Bearer rc_secret_xyz', 'rc_secret_xyz')).toBe(true);
+    expect(verifyRevenueCatAuthHeader('Bearer wrong_secret', 'rc_secret_xyz')).toBe(false);
+
+    // RevenueCat EXPIRATION downgrades back to free
+    const rcExpire = await billing.handleRevenueCatEvent({
+      type: 'EXPIRATION',
+      id: 'rc_evt_002',
+      app_user_id: user.id,
+    });
+    expect(rcExpire.subscription?.plan).toBe('free');
 
     // Cleanup & GDPR purge removes files and subscription too
     expect(await vault.deleteFile(uploaded.id, user.id)).toBe(true);
@@ -875,8 +895,8 @@ describe('Enterprise Persistent Memory Engine', () => {
     const vaultBlocked = await billing.checkQuota(user.id, 'vault', 26 * 1024 * 1024);
     expect(vaultBlocked.allowed).toBe(false);
 
-    // Upgrading to Pro Monthly unlocks unlimited reminders and 10 GB vault
-    await billing.activateSubscription(user.id, 'pro_monthly', 'stripe', 'cs_test_quota');
+    // Upgrading to Pro Monthly via RevenueCat unlocks unlimited reminders and 10 GB vault
+    await billing.activateSubscription(user.id, 'pro_monthly', 'revenuecat', 'rc_test_quota');
     const remAllowed = await billing.checkQuota(user.id, 'reminders');
     expect(remAllowed.allowed).toBe(true);
     const vaultAllowed = await billing.checkQuota(user.id, 'vault', 26 * 1024 * 1024);

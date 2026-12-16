@@ -55,10 +55,11 @@ const RawEnvSchema = z.object({
   R2_BUCKET_NAME: z.string().optional().default(''),
   R2_PUBLIC_URL: z.string().optional().default(''),
   LOCAL_VAULT_DIR: z.string().default('./data/vault'),
-  // Billing & Subscriptions (Stripe — Global USD / EUR)
+  // Billing & Subscriptions (RevenueCat — Google Play & App Store In-App Subscriptions)
   APP_BASE_URL: z.string().default('http://localhost:3000'),
-  STRIPE_SECRET_KEY: z.string().optional().default(''),
-  STRIPE_WEBHOOK_SECRET: z.string().optional().default(''),
+  REVENUECAT_WEBHOOK_SECRET: z.string().optional().default(''),
+  REVENUECAT_PRO_MONTHLY_PRODUCT_ID: z.string().default('memokernel_pro_monthly'),
+  REVENUECAT_PRO_YEARLY_PRODUCT_ID: z.string().default('memokernel_pro_yearly'),
   // Google Calendar 2-Way Sync (OAuth 2.0)
   GOOGLE_CLIENT_ID: z.string().optional().default(''),
   GOOGLE_CLIENT_SECRET: z.string().optional().default(''),

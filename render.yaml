@@ -45,10 +45,12 @@ services:
         generateValue: true
       - key: WHATSAPP_APP_SECRET
         sync: false
-      - key: STRIPE_SECRET_KEY
-        sync: false
-      - key: STRIPE_WEBHOOK_SECRET
-        sync: false
+      - key: REVENUECAT_WEBHOOK_SECRET
+        generateValue: true
+      - key: REVENUECAT_PRO_MONTHLY_PRODUCT_ID
+        value: memokernel_pro_monthly
+      - key: REVENUECAT_PRO_YEARLY_PRODUCT_ID
+        value: memokernel_pro_yearly
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET

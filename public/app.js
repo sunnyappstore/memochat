@@ -1259,23 +1259,6 @@ $('gcalDisconnectBtn').addEventListener('click', async () => {
   await loadHub();
 });
 
-document.querySelectorAll('[data-checkout]').forEach((btn) => {
-  btn.addEventListener('click', async () => {
-    const [plan, currency] = btn.dataset.checkout.split(':');
-    try {
-      const res = await apiFetch('/api/billing/checkout', {
-        method: 'POST',
-        body: JSON.stringify({ plan, currency }),
-      });
-      if (res.checkout?.checkoutUrl) {
-        window.location.href = res.checkout.checkoutUrl;
-      }
-    } catch (err) {
-      showToast(err.message);
-    }
-  });
-});
-
 $('toggleAddMemBtn').addEventListener('click', () => {
   $('addMemoryForm').classList.toggle('hidden');
 });

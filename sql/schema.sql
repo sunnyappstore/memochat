@@ -186,16 +186,26 @@ CREATE TABLE IF NOT EXISTS user_files (
 
 CREATE INDEX IF NOT EXISTS idx_user_files_user ON user_files(user_id, created_at DESC);
 
--- User Billing Subscriptions (Stripe Global)
+-- User Billing Subscriptions (RevenueCat — Google Play & App Store)
 CREATE TABLE IF NOT EXISTS user_subscriptions (
   user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   plan TEXT NOT NULL DEFAULT 'free' CHECK (plan IN ('free', 'pro_monthly', 'pro_yearly')),
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'cancelled', 'past_due')),
-  provider TEXT NOT NULL DEFAULT 'none' CHECK (provider IN ('none', 'stripe')),
+  provider TEXT NOT NULL DEFAULT 'none' CHECK (provider IN ('none', 'revenuecat')),
   provider_ref TEXT,
   current_period_end TIMESTAMPTZ,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Idempotent constraint upgrade to RevenueCat
+DO $$
+BEGIN
+  UPDATE user_subscriptions SET provider = 'none' WHERE provider NOT IN ('none', 'revenuecat');
+  ALTER TABLE user_subscriptions DROP CONSTRAINT IF EXISTS user_subscriptions_provider_check;
+  ALTER TABLE user_subscriptions ADD CONSTRAINT user_subscriptions_provider_check
+    CHECK (provider IN ('none', 'revenuecat'));
+EXCEPTION WHEN undefined_table THEN NULL;
+END $$;
 
 -- Google Calendar 2-Way Sync OAuth Tokens
 CREATE TABLE IF NOT EXISTS google_calendar_connections (

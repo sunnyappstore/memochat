@@ -172,10 +172,10 @@ export function createMetaRouter(deps: {
           post: { summary: 'MCP JSON-RPC 2.0 Server (connect Claude, ChatGPT, or coding agents)' },
         },
         '/api/billing/plans': {
-          get: { security: [], summary: 'List global subscription plans (USD/EUR) and Stripe status' },
+          get: { security: [], summary: 'List subscription plans and RevenueCat mobile billing status' },
         },
-        '/api/billing/checkout': {
-          post: { summary: 'Create Stripe Checkout session for Pro Monthly / Yearly (USD or EUR)' },
+        '/api/billing/revenuecat/webhook': {
+          post: { security: [], summary: 'RevenueCat webhook receiver for Google Play & App Store subscriptions' },
         },
         '/api/metrics': {
           get: { security: [], summary: 'Prometheus text metrics endpoint' },

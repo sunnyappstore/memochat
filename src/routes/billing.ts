@@ -1,14 +1,22 @@
+import crypto from 'node:crypto';
 import { Router } from 'express';
-import { z } from 'zod';
-import { BILLING_PLANS, BillingService } from '../billing/service.js';
+import { BILLING_PLANS, BillingService, RevenueCatWebhookEvent } from '../billing/service.js';
+import { config } from '../config.js';
 import { IMemoryStore } from '../db/store.js';
 import { requireAuth, requireTenantAccess } from '../middleware/auth.js';
-import { SubscriptionPlan } from '../types/index.js';
 
-const CheckoutSchema = z.object({
-  plan: z.enum(['pro_monthly', 'pro_yearly']),
-  currency: z.enum(['usd', 'eur']).optional().default('usd'),
-});
+export function verifyRevenueCatAuthHeader(
+  authHeader: string | undefined,
+  expectedSecret: string
+): boolean {
+  const cleanExpected = expectedSecret.trim();
+  if (!cleanExpected || !authHeader) return false;
+  const raw = authHeader.trim();
+  const provided = raw.startsWith('Bearer ') ? raw.slice(7).trim() : raw;
+  const a = Buffer.from(provided);
+  const b = Buffer.from(cleanExpected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
 
 export function createBillingRouter(deps: { store: IMemoryStore; billing: BillingService }) {
   const api = Router();
@@ -23,49 +31,37 @@ export function createBillingRouter(deps: { store: IMemoryStore; billing: Billin
 
   api.get('/users/:userId/subscription', requireAuth, requireTenantAccess, async (req, res) => {
     const subscription = await store.getSubscription(req.params.userId);
-    res.json({ subscription, plans: Object.values(BILLING_PLANS), providers: billing.getStatus() });
+    res.json({
+      subscription,
+      plans: Object.values(BILLING_PLANS),
+      providers: billing.getStatus(),
+    });
   });
 
-  api.post('/billing/checkout', requireAuth, async (req, res) => {
-    const parsed = CheckoutSchema.safeParse(req.body);
-    if (!parsed.success) {
-      return res.status(400).json({ error: 'Invalid checkout payload', details: parsed.error.flatten() });
-    }
-    const userId = req.authUser!.sub;
-    const { plan, currency } = parsed.data;
-
-    try {
-      const checkout = await billing.createStripeCheckout(userId, plan, currency);
-      return res.json({ checkout });
-    } catch (err) {
+  // RevenueCat Webhook receiver (Google Play & App Store in-app subscriptions)
+  api.post('/billing/revenuecat/webhook', async (req, res) => {
+    const expectedSecret = config.REVENUECAT_WEBHOOK_SECRET.trim();
+    if (expectedSecret) {
+      if (!verifyRevenueCatAuthHeader(req.headers.authorization, expectedSecret)) {
+        return res.status(401).json({
+          error: 'Unauthorized RevenueCat webhook',
+          code: 'INVALID_REVENUECAT_SECRET',
+        });
+      }
+    } else if (config.NODE_ENV === 'production') {
       return res.status(503).json({
-        error: err instanceof Error ? err.message : 'Stripe checkout initialization failed',
-        code: 'STRIPE_NOT_CONFIGURED',
+        error: 'REVENUECAT_WEBHOOK_SECRET is not configured in production',
+        code: 'REVENUECAT_NOT_CONFIGURED',
       });
     }
-  });
 
-  // Stripe Webhook receiver
-  api.post('/billing/stripe/webhook', async (req, res) => {
-    const event = req.body as {
-      type?: string;
-      data?: {
-        object?: {
-          id?: string;
-          metadata?: { userId?: string; plan?: SubscriptionPlan };
-        };
-      };
-    };
-
-    if (event?.type === 'checkout.session.completed') {
-      const session = event.data?.object;
-      const userId = session?.metadata?.userId;
-      const plan = session?.metadata?.plan;
-      if (userId && (plan === 'pro_monthly' || plan === 'pro_yearly')) {
-        await billing.activateSubscription(userId, plan, 'stripe', session?.id);
-      }
+    const body = req.body as { event?: RevenueCatWebhookEvent } | undefined;
+    if (!body?.event) {
+      return res.status(400).json({ error: 'Missing RevenueCat event payload' });
     }
-    return res.json({ received: true });
+
+    const result = await billing.handleRevenueCatEvent(body.event);
+    return res.json({ received: true, ...result });
   });
 
   return api;
