@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/di/injection_container.dart';
+import '../../core/l10n/app_localizations.dart';
 import '../../core/network/network_info.dart';
 import '../../core/theme/app_colors.dart';
 import '../../features/auth/data/models/user_model.dart';
@@ -81,17 +82,20 @@ class _AppShellPageState extends State<AppShellPage> {
                         child: Container(
                           width: double.infinity,
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                          child: const Row(
+                          child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.wifi_off_rounded, color: Colors.white, size: 15),
-                              SizedBox(width: 8),
-                              Text(
-                                'Offline mode — reconnect to sync MemoKernel',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
+                              const Icon(Icons.wifi_off_rounded, color: Colors.white, size: 15),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  context.l10n('offline_banner'),
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
                             ],
@@ -134,11 +138,11 @@ class _AppShellPageState extends State<AppShellPage> {
                 height: 54,
                 child: Stack(
                   children: [
-                    // Smooth sliding emerald pill indicator (zero transparent-black flash)
+                    // Smooth sliding emerald pill indicator (RTL-aware, zero flash)
                     AnimatedAlign(
                       duration: const Duration(milliseconds: 240),
                       curve: Curves.easeOutCubic,
-                      alignment: Alignment(-1.0 + (_index * (2.0 / 3.0)), 0),
+                      alignment: AlignmentDirectional(-1.0 + (_index * (2.0 / 3.0)), 0),
                       child: FractionallySizedBox(
                         widthFactor: 0.25,
                         heightFactor: 1,
@@ -163,7 +167,7 @@ class _AppShellPageState extends State<AppShellPage> {
                         _NavItem(
                           icon: Icons.chat_bubble_outline_rounded,
                           activeIcon: Icons.chat_bubble_rounded,
-                          label: 'Chat',
+                          label: context.l10n('nav_chat'),
                           selected: _index == 0,
                           isDark: isDark,
                           onTap: () => setState(() => _index = 0),
@@ -171,7 +175,7 @@ class _AppShellPageState extends State<AppShellPage> {
                         _NavItem(
                           icon: Icons.psychology_outlined,
                           activeIcon: Icons.psychology_rounded,
-                          label: 'Memory',
+                          label: context.l10n('nav_memory'),
                           selected: _index == 1,
                           isDark: isDark,
                           onTap: () => setState(() => _index = 1),
@@ -179,7 +183,7 @@ class _AppShellPageState extends State<AppShellPage> {
                         _NavItem(
                           icon: Icons.notifications_none_rounded,
                           activeIcon: Icons.notifications_rounded,
-                          label: 'Remind',
+                          label: context.l10n('nav_remind'),
                           selected: _index == 2,
                           isDark: isDark,
                           onTap: () => setState(() => _index = 2),
@@ -187,7 +191,7 @@ class _AppShellPageState extends State<AppShellPage> {
                         _NavItem(
                           icon: Icons.grid_view_outlined,
                           activeIcon: Icons.grid_view_rounded,
-                          label: 'Hub',
+                          label: context.l10n('nav_hub'),
                           selected: _index == 3,
                           isDark: isDark,
                           onTap: () => setState(() => _index = 3),

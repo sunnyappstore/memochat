@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../shared/widgets/app_bottom_sheet.dart';
@@ -129,11 +130,11 @@ class _MemoriesPageState extends State<MemoriesPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Memory & Graph',
+              context.l10n('mem_title'),
               style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
             ),
             Text(
-              'Structured long-term context',
+              context.l10n('mem_subtitle'),
               style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
             ),
           ],
@@ -163,7 +164,7 @@ class _MemoriesPageState extends State<MemoriesPage> {
         foregroundColor: Colors.white,
         elevation: 3,
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Add Memory', style: TextStyle(fontWeight: FontWeight.w700)),
+        label: Text(context.l10n('mem_add'), style: const TextStyle(fontWeight: FontWeight.w700)),
       ),
       body: BlocBuilder<MemoryBloc, MemoryState>(
         builder: (context, state) {

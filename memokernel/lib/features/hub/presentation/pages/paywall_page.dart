@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/config/app_branding.dart';
 import '../../../../core/constants/app_assets.dart';
 import '../../../../core/di/injection_container.dart';
+import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/services/revenuecat_service.dart';
 import '../../../../core/theme/app_colors.dart';
 
@@ -294,7 +295,7 @@ class _PaywallPageState extends State<PaywallPage> {
                           ),
                           const SizedBox(height: 16),
                           Text(
-                            'Upgrade Your Second Brain',
+                            context.l10n('paywall_title'),
                             textAlign: TextAlign.center,
                             style: theme.textTheme.headlineMedium?.copyWith(
                               fontWeight: FontWeight.w800,
@@ -607,19 +608,19 @@ class _PaywallPageState extends State<PaywallPage> {
                                             color: Colors.white,
                                           ),
                                         )
-                                      : const Row(
+                                      : Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
                                             Text(
-                                              'Continue with Pro',
-                                              style: TextStyle(
+                                              context.l10n('paywall_cta'),
+                                              style: const TextStyle(
                                                 color: Colors.white,
                                                 fontSize: 15.5,
                                                 fontWeight: FontWeight.w800,
                                               ),
                                             ),
-                                            SizedBox(width: 8),
-                                            Icon(
+                                            const SizedBox(width: 8),
+                                            const Icon(
                                               Icons.arrow_forward_rounded,
                                               color: Colors.white,
                                               size: 18,
@@ -654,7 +655,7 @@ class _PaywallPageState extends State<PaywallPage> {
                                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 ),
                                 child: Text(
-                                  _isRestoring ? 'Restoring...' : 'Restore Purchases',
+                                  _isRestoring ? '...' : context.l10n('paywall_restore'),
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,

@@ -3,8 +3,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/config/app_branding.dart';
 import '../../../../core/constants/app_assets.dart';
+import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/bloc/theme_cubit.dart';
+import '../../../../shared/widgets/language_picker_sheet.dart';
 import '../bloc/auth_bloc.dart';
 
 class AuthPage extends StatefulWidget {
@@ -171,18 +173,37 @@ class _AuthPageState extends State<AuthPage> {
                           ],
                         ),
                       ),
-                      Material(
-                        color: surfaceColor,
-                        shape: CircleBorder(side: BorderSide(color: borderColor)),
-                        child: IconButton(
-                          onPressed: () => context.read<ThemeCubit>().toggleTheme(),
-                          icon: Icon(
-                            isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                            size: 20,
-                            color: inkPrimary,
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Material(
+                            color: surfaceColor,
+                            shape: CircleBorder(side: BorderSide(color: borderColor)),
+                            child: IconButton(
+                              onPressed: () => showLanguagePickerSheet(context),
+                              icon: Icon(
+                                Icons.translate_rounded,
+                                size: 19,
+                                color: inkPrimary,
+                              ),
+                              tooltip: context.l10n('hub_language'),
+                            ),
                           ),
-                          tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
-                        ),
+                          const SizedBox(width: 8),
+                          Material(
+                            color: surfaceColor,
+                            shape: CircleBorder(side: BorderSide(color: borderColor)),
+                            child: IconButton(
+                              onPressed: () => context.read<ThemeCubit>().toggleTheme(),
+                              icon: Icon(
+                                isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                                size: 20,
+                                color: inkPrimary,
+                              ),
+                              tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -240,8 +261,8 @@ class _AuthPageState extends State<AuthPage> {
                                 children: [
                                   Text(
                                     _isRegister
-                                        ? 'Create your ${AppBranding.appName}'
-                                        : 'Welcome back',
+                                        ? context.l10n('auth_create_title')
+                                        : context.l10n('auth_welcome_back'),
                                     textAlign: TextAlign.center,
                                     style: theme.textTheme.headlineMedium?.copyWith(
                                       fontWeight: FontWeight.w800,
@@ -251,8 +272,8 @@ class _AuthPageState extends State<AuthPage> {
                                   const SizedBox(height: 6),
                                   Text(
                                     _isRegister
-                                        ? 'Build your persistent AI memory, smart reminders, and private vault.'
-                                        : 'Sign in to access your memories, reminders, and synced channels.',
+                                        ? context.l10n('auth_signup_sub')
+                                        : context.l10n('auth_signin_sub'),
                                     textAlign: TextAlign.center,
                                     style: theme.textTheme.bodyMedium?.copyWith(
                                       color: inkSecondary,
@@ -305,7 +326,7 @@ class _AuthPageState extends State<AuthPage> {
 
                                           // Email Field
                                           _FieldLabel(
-                                            label: 'Email Address',
+                                            label: context.l10n('auth_email'),
                                             color: inkSecondary,
                                           ),
                                           const SizedBox(height: 6),
@@ -336,7 +357,7 @@ class _AuthPageState extends State<AuthPage> {
 
                                           // Password Field
                                           _FieldLabel(
-                                            label: 'Password',
+                                            label: context.l10n('auth_password'),
                                             color: inkSecondary,
                                           ),
                                           const SizedBox(height: 6),
@@ -406,7 +427,7 @@ class _AuthPageState extends State<AuthPage> {
                                                 const SizedBox(width: 6),
                                                 Expanded(
                                                   child: Text(
-                                                    'Use 8+ characters with uppercase, lowercase, numbers & a symbol for a strong password.',
+                                                    context.l10n('auth_password_tip'),
                                                     style: theme.textTheme.bodySmall?.copyWith(
                                                       color: inkMuted,
                                                       fontSize: 11.5,
@@ -463,7 +484,9 @@ class _AuthPageState extends State<AuthPage> {
 
                                           // Gradient Primary CTA Button
                                           _GradientAuthButton(
-                                            label: _isRegister ? 'Create Account' : 'Sign In',
+                                            label: _isRegister
+                                                ? context.l10n('auth_signup')
+                                                : context.l10n('auth_signin'),
                                             isLoading: isLoading,
                                             onPressed: _submit,
                                           ),
@@ -476,8 +499,8 @@ class _AuthPageState extends State<AuthPage> {
                                             children: [
                                               Text(
                                                 _isRegister
-                                                    ? 'Already have an account?'
-                                                    : 'New to ${AppBranding.appName}?',
+                                                    ? context.l10n('auth_already_have')
+                                                    : context.l10n('auth_new_here'),
                                                 style: theme.textTheme.bodySmall?.copyWith(
                                                   color: inkSecondary,
                                                 ),
@@ -495,7 +518,9 @@ class _AuthPageState extends State<AuthPage> {
                                                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                                 ),
                                                 child: Text(
-                                                  _isRegister ? 'Sign In' : 'Create Account',
+                                                  _isRegister
+                                                      ? context.l10n('auth_signin')
+                                                      : context.l10n('auth_signup'),
                                                   style: TextStyle(
                                                     color: isDark
                                                         ? AppColors.emeraldLight
@@ -670,7 +695,7 @@ class _AuthModeToggle extends StatelessWidget {
                   onTap: enabled ? () => onChanged(false) : null,
                   child: Center(
                     child: Text(
-                      'Sign In',
+                      context.l10n('auth_signin'),
                       style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
@@ -686,7 +711,7 @@ class _AuthModeToggle extends StatelessWidget {
                   onTap: enabled ? () => onChanged(true) : null,
                   child: Center(
                     child: Text(
-                      'Create Account',
+                      context.l10n('auth_signup'),
                       style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,

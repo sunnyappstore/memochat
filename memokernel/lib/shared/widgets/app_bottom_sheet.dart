@@ -65,93 +65,96 @@ class AppSheetContainer extends StatelessWidget {
             ),
           ],
         ),
-        child: SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Custom Drag Pill
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    margin: const EdgeInsets.only(top: 12, bottom: 14),
-                    decoration: BoxDecoration(
-                      color: border,
-                      borderRadius: BorderRadius.circular(999),
+        child: Material(
+          type: MaterialType.transparency,
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Custom Drag Pill
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(top: 12, bottom: 14),
+                      decoration: BoxDecoration(
+                        color: border,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
                     ),
                   ),
-                ),
 
-                // Flagship Header
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 16, 14),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: iconColor.withValues(alpha: isDark ? 0.2 : 0.12),
-                          borderRadius: BorderRadius.circular(13),
-                          border: Border.all(
-                            color: iconColor.withValues(alpha: 0.28),
+                  // Flagship Header
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 16, 14),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: iconColor.withValues(alpha: isDark ? 0.2 : 0.12),
+                            borderRadius: BorderRadius.circular(13),
+                            border: Border.all(
+                              color: iconColor.withValues(alpha: 0.28),
+                            ),
+                          ),
+                          child: Icon(icon, size: 21, color: iconColor),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                title,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.2,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                subtitle,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: inkMuted,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        child: Icon(icon, size: 21, color: iconColor),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              title,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.2,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              subtitle,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: inkMuted,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
+                        if (trailingHeaderAction != null) ...[
+                          trailingHeaderAction!,
+                          const SizedBox(width: 6),
+                        ],
+                        Material(
+                          color: isDark ? AppColors.darkInput : const Color(0xFFF3EFE6),
+                          shape: const CircleBorder(),
+                          child: IconButton(
+                            onPressed: () => Navigator.of(context).pop(),
+                            icon: const Icon(Icons.close_rounded, size: 18),
+                            tooltip: 'Close',
+                            constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                            padding: EdgeInsets.zero,
+                          ),
                         ),
-                      ),
-                      if (trailingHeaderAction != null) ...[
-                        trailingHeaderAction!,
-                        const SizedBox(width: 6),
                       ],
-                      Material(
-                        color: isDark ? AppColors.darkInput : const Color(0xFFF3EFE6),
-                        shape: const CircleBorder(),
-                        child: IconButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          icon: const Icon(Icons.close_rounded, size: 18),
-                          tooltip: 'Close',
-                          constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                          padding: EdgeInsets.zero,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
 
-                Divider(height: 1, color: border),
+                  Divider(height: 1, color: border),
 
-                // Body
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-                  child: child,
-                ),
-              ],
+                  // Body
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+                    child: child,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

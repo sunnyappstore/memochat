@@ -17,6 +17,7 @@ import '../../features/memories/presentation/bloc/memory_bloc.dart';
 import '../../features/reminders/data/repositories/reminder_repository_impl.dart';
 import '../../features/reminders/domain/repositories/reminder_repository.dart';
 import '../../features/reminders/presentation/bloc/reminder_bloc.dart';
+import '../../shared/bloc/locale_cubit.dart';
 import '../../shared/bloc/theme_cubit.dart';
 import '../network/dio_client.dart';
 import '../network/network_info.dart';
@@ -51,6 +52,7 @@ Future<void> initDependencies() async {
 
   // BLoCs & Cubits
   sl.registerFactory<ThemeCubit>(() => ThemeCubit(sl()));
+  sl.registerFactory<LocaleCubit>(() => LocaleCubit());
   sl.registerFactory<AuthBloc>(() => AuthBloc(sl()));
   sl.registerFactory<ChatBloc>(() => ChatBloc(sl()));
   sl.registerFactory<MemoryBloc>(() => MemoryBloc(sl()));

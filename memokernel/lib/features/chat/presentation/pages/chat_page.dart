@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/config/app_branding.dart';
 import '../../../../core/constants/app_assets.dart';
+import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/network/api_endpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -450,13 +451,13 @@ class _ChatPageState extends State<ChatPage> {
                               maxLines: 4,
                               textInputAction: TextInputAction.send,
                               onSubmitted: (_) => _send(),
-                              decoration: const InputDecoration(
-                                hintText: 'Ask anything, attach a file, or set a reminder...',
+                              decoration: InputDecoration(
+                                hintText: context.l10n('chat_composer_hint'),
                                 border: InputBorder.none,
                                 enabledBorder: InputBorder.none,
                                 focusedBorder: InputBorder.none,
                                 filled: false,
-                                contentPadding: EdgeInsets.symmetric(
+                                contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 16,
                                   vertical: 12,
                                 ),
@@ -592,7 +593,7 @@ class _ChatPageState extends State<ChatPage> {
               ),
               const SizedBox(height: 16),
               Text(
-                'How can I help today?',
+                context.l10n('chat_help_today'),
                 textAlign: TextAlign.center,
                 style: theme.textTheme.headlineMedium?.copyWith(
                   fontWeight: FontWeight.w800,
@@ -601,7 +602,7 @@ class _ChatPageState extends State<ChatPage> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Chat naturally in English, বাংলা, or Banglish.\nYour memories and reminders sync automatically.',
+                context.l10n('chat_welcome_sub'),
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
               ),
@@ -959,7 +960,7 @@ class _ThinkingBubble extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Text(
-                  'MemoKernel is thinking...',
+                  context.l10n('chat_thinking'),
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,

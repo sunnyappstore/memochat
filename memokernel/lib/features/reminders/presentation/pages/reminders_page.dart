@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/app_bottom_sheet.dart';
 import '../../../../shared/widgets/state_views.dart';
@@ -206,11 +207,11 @@ class _RemindersPageState extends State<RemindersPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Proactive Reminders',
+              context.l10n('rem_title'),
               style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
             ),
             Text(
-              'Delivered on time in your local timezone',
+              context.l10n('rem_subtitle'),
               style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
             ),
           ],
@@ -240,7 +241,7 @@ class _RemindersPageState extends State<RemindersPage> {
         foregroundColor: Colors.white,
         elevation: 3,
         icon: const Icon(Icons.alarm_add_rounded),
-        label: const Text('New Reminder', style: TextStyle(fontWeight: FontWeight.w700)),
+        label: Text(context.l10n('rem_new'), style: const TextStyle(fontWeight: FontWeight.w700)),
       ),
       body: BlocBuilder<ReminderBloc, ReminderState>(
         builder: (context, state) {
@@ -272,7 +273,7 @@ class _RemindersPageState extends State<RemindersPage> {
                       children: [
                         Expanded(
                           child: _ReminderStatCard(
-                            label: 'Upcoming',
+                            label: context.l10n('rem_upcoming'),
                             value: '$pendingCount',
                             icon: Icons.schedule_rounded,
                             color: AppColors.goldPrimary,
@@ -282,7 +283,7 @@ class _RemindersPageState extends State<RemindersPage> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: _ReminderStatCard(
-                            label: 'Delivered',
+                            label: context.l10n('rem_delivered'),
                             value: '$sentCount',
                             icon: Icons.mark_chat_read_outlined,
                             color: AppColors.emeraldPrimary,

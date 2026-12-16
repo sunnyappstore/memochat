@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/config/app_branding.dart';
+import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../shared/bloc/theme_cubit.dart';
 import '../../../../shared/widgets/app_bottom_sheet.dart';
+import '../../../../shared/widgets/language_picker_sheet.dart';
 import '../../../../shared/widgets/state_views.dart';
 import '../../../auth/data/models/user_model.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
@@ -274,16 +276,28 @@ class HubPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Hub & Settings',
+              context.l10n('hub_title'),
               style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
             ),
             Text(
-              'Account, billing & connected channels',
+              context.l10n('hub_subtitle'),
               style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
             ),
           ],
         ),
         actions: [
+          Material(
+            color: surface,
+            shape: CircleBorder(side: BorderSide(color: border)),
+            child: IconButton(
+              onPressed: () => showLanguagePickerSheet(context),
+              icon: const Icon(Icons.translate_rounded, size: 19),
+              tooltip: context.l10n('hub_language'),
+              constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+              padding: EdgeInsets.zero,
+            ),
+          ),
+          const SizedBox(width: 6),
           Material(
             color: surface,
             shape: CircleBorder(side: BorderSide(color: border)),
@@ -477,7 +491,7 @@ class HubPage extends StatelessWidget {
                                 minimumSize: Size.zero,
                               ),
                               icon: const Icon(Icons.edit_outlined, size: 15),
-                              label: const Text('Edit', style: TextStyle(fontSize: 12)),
+                              label: Text(context.l10n('hub_edit'), style: const TextStyle(fontSize: 12)),
                             ),
                             const SizedBox(width: 8),
                             TextButton.icon(
@@ -488,7 +502,10 @@ class HubPage extends StatelessWidget {
                                 minimumSize: Size.zero,
                               ),
                               icon: const Icon(Icons.logout_rounded, size: 15),
-                              label: const Text('Sign Out', style: TextStyle(fontSize: 12)),
+                              label: Text(
+                                context.l10n('hub_sign_out'),
+                                style: const TextStyle(fontSize: 12),
+                              ),
                             ),
                           ],
                         ),
@@ -593,7 +610,9 @@ class HubPage extends StatelessWidget {
                                 ),
                                 icon: const Icon(Icons.auto_awesome_rounded, size: 17),
                                 label: Text(
-                                  sub.isPro ? 'Manage Plan' : 'Upgrade to Pro',
+                                  sub.isPro
+                                      ? context.l10n('hub_manage_plan')
+                                      : context.l10n('hub_upgrade'),
                                   style: const TextStyle(fontWeight: FontWeight.w800),
                                 ),
                               ),
@@ -614,7 +633,10 @@ class HubPage extends StatelessWidget {
                                   borderRadius: BorderRadius.circular(13),
                                 ),
                               ),
-                              child: const Text('Restore', style: TextStyle(fontWeight: FontWeight.w700)),
+                              child: Text(
+                                context.l10n('hub_restore'),
+                                style: const TextStyle(fontWeight: FontWeight.w700),
+                              ),
                             ),
                           ],
                         ),
@@ -630,7 +652,7 @@ class HubPage extends StatelessWidget {
                         child: _HubKpiCard(
                           icon: Icons.cloud_done_outlined,
                           accent: AppColors.info,
-                          label: 'Cloud Vault Files',
+                          label: context.l10n('hub_vault_files'),
                           value: '${state.overview.files.length}',
                           isDark: isDark,
                           onTap: () {
@@ -651,7 +673,7 @@ class HubPage extends StatelessWidget {
                         child: _HubKpiCard(
                           icon: Icons.account_balance_wallet_outlined,
                           accent: AppColors.goldPrimary,
-                          label: 'Logged Expense',
+                          label: context.l10n('hub_logged_expense'),
                           value: '${fin.currency} ${fin.totalExpense.toStringAsFixed(0)}',
                           isDark: isDark,
                           onTap: () {
@@ -743,7 +765,7 @@ class HubPage extends StatelessWidget {
                                 .read<HubBloc>()
                                 .add(HubTelegramOneClickRequested(user.id)),
                             icon: const Icon(Icons.bolt_rounded, size: 18),
-                            label: const Text('Connect Telegram (1-Click)'),
+                            label: Text(context.l10n('hub_connect_telegram')),
                           ),
                         ),
                         if (state.overview.channels.isNotEmpty) ...[
@@ -870,7 +892,7 @@ class HubPage extends StatelessWidget {
                                   .read<HubBloc>()
                                   .add(HubCalendarConnectRequested(user.id)),
                               icon: const Icon(Icons.link_rounded, size: 17),
-                              label: const Text('Connect Google Calendar'),
+                              label: Text(context.l10n('hub_connect_gcal')),
                             ),
                           ),
                       ],
