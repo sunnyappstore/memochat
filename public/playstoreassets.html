@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>MemoKernel — Google Play Store Assets Studio</title>
+    <link rel="icon" type="image/jpeg" href="/logo.jpeg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #08100c;
+        --surface: #111c16;
+        --surface-2: #16251d;
+        --border: #24392d;
+        --ink: #f2f8f4;
+        --ink-2: #b9cdc0;
+        --muted: #84a08f;
+        --emerald: #15803d;
+        --emerald-light: #22c55e;
+        --gold: #f59e0b;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+        background: radial-gradient(circle at top left, #0f2117 0%, var(--bg) 55%, #060b08 100%);
+        color: var(--ink);
+        min-height: 100vh;
+        min-height: 100dvh;
+        padding: max(20px, env(safe-area-inset-top)) 16px max(48px, env(safe-area-inset-bottom));
+      }
+
+      .wrap {
+        max-width: 1200px;
+        margin: 0 auto;
+      }
+
+      .topbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 18px 20px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        margin-bottom: 22px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .brand img {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        object-fit: cover;
+      }
+
+      .brand h1 {
+        font-size: 1.2rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+
+      .brand p {
+        font-size: 0.8rem;
+        color: var(--muted);
+        margin-top: 2px;
+      }
+
+      .top-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 10px 16px;
+        border-radius: 12px;
+        font-family: inherit;
+        font-size: 0.84rem;
+        font-weight: 700;
+        cursor: pointer;
+        border: 1px solid transparent;
+        text-decoration: none;
+        transition: transform 0.12s ease, opacity 0.15s ease, background 0.15s ease;
+      }
+
+      .btn:active {
+        transform: scale(0.98);
+      }
+
+      .btn-primary {
+        background: linear-gradient(135deg, var(--emerald-light), var(--emerald));
+        color: #041d0f;
+      }
+
+      .btn-outline {
+        background: var(--surface-2);
+        color: var(--ink);
+        border-color: var(--border);
+      }
+
+      .btn-outline:hover {
+        border-color: var(--emerald-light);
+      }
+
+      .compliance-strip {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 24px;
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        font-size: 0.74rem;
+        font-weight: 600;
+        background: rgba(34, 197, 94, 0.12);
+        color: #86efac;
+        border: 1px solid rgba(34, 197, 94, 0.28);
+      }
+
+      .section-title {
+        font-size: 1.02rem;
+        font-weight: 800;
+        margin: 26px 0 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .section-title span {
+        font-size: 0.76rem;
+        font-weight: 600;
+        color: var(--muted);
+      }
+
+      .featured-row {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+        gap: 18px;
+      }
+
+      .screens-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+        gap: 18px;
+      }
+
+      .asset-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .asset-preview {
+        background: #060c09;
+        padding: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .asset-preview canvas {
+        display: block;
+        max-width: 100%;
+        height: auto;
+        border-radius: 10px;
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
+      }
+
+      .asset-preview.icon-box canvas {
+        max-width: 210px;
+      }
+
+      .asset-preview.phone-box canvas {
+        max-height: 440px;
+        width: auto;
+      }
+
+      .asset-meta {
+        padding: 14px 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .asset-info {
+        min-width: 0;
+      }
+
+      .asset-info h3 {
+        font-size: 0.9rem;
+        font-weight: 700;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .asset-info p {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.72rem;
+        color: var(--muted);
+        margin-top: 3px;
+      }
+
+      .dl-btn {
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 13px;
+        border-radius: 10px;
+        background: rgba(34, 197, 94, 0.14);
+        color: #86efac;
+        border: 1px solid rgba(34, 197, 94, 0.35);
+        font-family: inherit;
+        font-size: 0.78rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background 0.15s ease, transform 0.12s ease;
+      }
+
+      .dl-btn:hover {
+        background: rgba(34, 197, 94, 0.25);
+      }
+
+      .dl-btn:active {
+        transform: scale(0.96);
+      }
+
+      .dl-btn svg {
+        width: 15px;
+        height: 15px;
+      }
+
+      @media (max-width: 860px) {
+        .featured-row {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (max-width: 520px) {
+        .topbar {
+          padding: 14px;
+        }
+        .top-actions {
+          width: 100%;
+        }
+        .top-actions .btn {
+          flex: 1;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="topbar">
+        <div class="brand">
+          <img src="/logo.jpeg" alt="MemoKernel" />
+          <div>
+            <h1>Google Play Store Assets Studio</h1>
+            <p>Exact Play Console dimensions · 24-bit opaque JPEG &amp; 32-bit PNG · Policy Compliant</p>
+          </div>
+        </div>
+        <div class="top-actions">
+          <button id="downloadAllBtn" class="btn btn-primary" type="button">
+            ⬇ Download All Assets
+          </button>
+          <a href="/" class="btn btn-outline">← Back to MemoKernel</a>
+        </div>
+      </header>
+
+      <div class="compliance-strip">
+        <span class="pill">✓ Feature Graphic: 1024 × 500 px (JPEG, No Alpha, 15% Safe Zone)</span>
+        <span class="pill">✓ App Icon: 512 × 512 px (32-bit PNG, Full-Bleed)</span>
+        <span class="pill">✓ Phone Screenshots: 1080 × 1920 px (9:16 JPEG, No Alpha)</span>
+        <span class="pill">✓ Zero Promotional/Ranking Violations</span>
+      </div>
+
+      <h2 class="section-title">
+        1. Feature Graphic &amp; App Icon
+        <span>Upload directly to Play Console → Main store listing</span>
+      </h2>
+      <div class="featured-row" id="featuredRow"></div>
+
+      <h2 class="section-title">
+        2. Phone Screenshots (6 Screens · 1080 × 1920 px)
+        <span>9:16 Portrait · Recommended 4–8 screens for Play Store promotion</span>
+      </h2>
+      <div class="screens-grid" id="screensGrid"></div>
+    </div>
+
+    <script>
+      const DL_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
+
+      const ASSETS = [];
+
+      function roundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      function fillRoundRect(ctx, x, y, w, h, r, fill, stroke, lineWidth = 2) {
+        roundRect(ctx, x, y, w, h, r);
+        if (fill) {
+          ctx.fillStyle = fill;
+          ctx.fill();
+        }
+        if (stroke) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = lineWidth;
+          ctx.stroke();
+        }
+      }
+
+      function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 4) {
+        const words = text.split(' ');
+        let line = '';
+        let lines = 0;
+        for (let i = 0; i < words.length; i++) {
+          const test = line ? line + ' ' + words[i] : words[i];
+          if (ctx.measureText(test).width > maxWidth && line) {
+            ctx.fillText(line, x, y + lines * lineHeight);
+            lines++;
+            if (lines >= maxLines) return lines;
+            line = words[i];
+          } else {
+            line = test;
+          }
+        }
+        if (line && lines < maxLines) {
+          ctx.fillText(line, x, y + lines * lineHeight);
+          lines++;
+        }
+        return lines;
+      }
+
+      function loadImage(src) {
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => resolve(img);
+          img.onerror = () => resolve(null);
+          img.src = src;
+        });
+      }
+
+      function downloadCanvas(canvas, filename, mime) {
+        const dataUrl = mime === 'image/png' ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.95);
+        const a = document.createElement('a');
+        a.href = dataUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+
+      function createCard({ title, spec, filename, mime, width, height, boxClass, container, drawFn }) {
+        const card = document.createElement('article');
+        card.className = 'asset-card';
+
+        const preview = document.createElement('div');
+        preview.className = `asset-preview ${boxClass || ''}`;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        drawFn(ctx, width, height);
+
+        preview.appendChild(canvas);
+
+        const meta = document.createElement('div');
+        meta.className = 'asset-meta';
+        meta.innerHTML = `
+          <div class="asset-info">
+            <h3>${title}</h3>
+            <p>${spec}</p>
+          </div>
+          <button type="button" class="dl-btn" title="Download ${filename}">
+            ${DL_ICON}
+            <span>Download</span>
+          </button>
+        `;
+
+        meta.querySelector('.dl-btn').addEventListener('click', () => {
+          downloadCanvas(canvas, filename, mime);
+        });
+
+        card.appendChild(preview);
+        card.appendChild(meta);
+        container.appendChild(card);
+
+        ASSETS.push({ canvas, filename, mime });
+      }
+
+      function drawPhoneShell(ctx, x, y, w, h, logoImg, activeTab, screenTitle, drawBody) {
+        // Outer phone frame
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.55)';
+        ctx.shadowBlur = 46;
+        ctx.shadowOffsetY = 24;
+        fillRoundRect(ctx, x, y, w, h, 56, '#050a07', '#2b4737', 5);
+        ctx.restore();
+
+        const ix = x + 16;
+        const iy = y + 16;
+        const iw = w - 32;
+        const ih = h - 32;
+
+        ctx.save();
+        roundRect(ctx, ix, iy, iw, ih, 42);
+        ctx.clip();
+
+        // Screen background
+        ctx.fillStyle = '#09110d';
+        ctx.fillRect(ix, iy, iw, ih);
+
+        // Status bar
+        ctx.fillStyle = '#111c16';
+        ctx.fillRect(ix, iy, iw, 128);
+        ctx.fillStyle = '#22362b';
+        ctx.fillRect(ix, iy + 127, iw, 2);
+
+        // Status bar time
+        ctx.fillStyle = '#d7e6dd';
+        ctx.font = '600 22px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText('9:41', ix + 34, iy + 36);
+        ctx.textAlign = 'right';
+        ctx.fillText('5G  100%', ix + iw - 34, iy + 36);
+        ctx.textAlign = 'left';
+
+        // AppBar content
+        if (logoImg) {
+          ctx.save();
+          roundRect(ctx, ix + 28, iy + 58, 52, 52, 14);
+          ctx.clip();
+          ctx.drawImage(logoImg, ix + 28, iy + 58, 52, 52);
+          ctx.restore();
+        }
+        ctx.fillStyle = '#f3f9f5';
+        ctx.font = '800 27px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText(screenTitle, ix + 96, iy + 84);
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath();
+        ctx.arc(ix + 102, iy + 105, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#9eb6a8';
+        ctx.font = '600 18px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText('AI Second Brain', ix + 114, iy + 111);
+
+        // Body content area
+        drawBody(ctx, ix + 24, iy + 148, iw - 48, ih - 266);
+
+        // Bottom Navigation Bar with Center-Docked Chat FAB
+        const navH = 104;
+        const navY = iy + ih - navH;
+        ctx.fillStyle = '#111c16';
+        ctx.fillRect(ix, navY, iw, navH);
+        ctx.fillStyle = '#243a2e';
+        ctx.fillRect(ix, navY, iw, 2);
+
+        const tabs = ['Home', 'Memory', '', 'Remind', 'Hub'];
+        const tabW = iw / 5;
+        tabs.forEach((label, i) => {
+          if (!label) return;
+          const cx = ix + tabW * i + tabW / 2;
+          const isAct = i === activeTab;
+          ctx.fillStyle = isAct ? '#22c55e' : '#84a08f';
+          ctx.font = `${isAct ? '700' : '600'} 20px "Plus Jakarta Sans", sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.fillText(label, cx, navY + 66);
+        });
+        ctx.textAlign = 'left';
+
+        // Center Glowing Chat FAB
+        const fabX = ix + iw / 2;
+        const fabY = navY + 26;
+        const fabGrad = ctx.createLinearGradient(fabX - 38, fabY - 38, fabX + 38, fabY + 38);
+        fabGrad.addColorStop(0, '#22c55e');
+        fabGrad.addColorStop(1, '#15803d');
+        ctx.beginPath();
+        ctx.arc(fabX, fabY, 42, 0, Math.PI * 2);
+        ctx.fillStyle = '#09110d';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(fabX, fabY, 36, 0, Math.PI * 2);
+        ctx.fillStyle = fabGrad;
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 28px "Plus Jakarta Sans", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('💬', fabX, fabY + 10);
+        ctx.textAlign = 'left';
+
+        ctx.restore();
+      }
+
+      function drawScreenshotBg(ctx, w, h, badge, headline, subline) {
+        const bg = ctx.createLinearGradient(0, 0, w, h);
+        bg.addColorStop(0, '#0d2217');
+        bg.addColorStop(0.45, '#09130e');
+        bg.addColorStop(1, '#13261b');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, w, h);
+
+        // Soft emerald & gold glow
+        const g1 = ctx.createRadialGradient(180, 220, 20, 180, 220, 520);
+        g1.addColorStop(0, 'rgba(34, 197, 94, 0.22)');
+        g1.addColorStop(1, 'rgba(34, 197, 94, 0)');
+        ctx.fillStyle = g1;
+        ctx.fillRect(0, 0, w, h);
+
+        const g2 = ctx.createRadialGradient(w - 140, 420, 20, w - 140, 420, 460);
+        g2.addColorStop(0, 'rgba(245, 158, 11, 0.16)');
+        g2.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        ctx.fillStyle = g2;
+        ctx.fillRect(0, 0, w, h);
+
+        // Top pill badge
+        ctx.font = '700 26px "Plus Jakarta Sans", sans-serif';
+        const bw = ctx.measureText(badge).width + 54;
+        fillRoundRect(ctx, (w - bw) / 2, 86, bw, 52, 999, 'rgba(34, 197, 94, 0.16)', 'rgba(34, 197, 94, 0.4)', 2);
+        ctx.fillStyle = '#86efac';
+        ctx.textAlign = 'center';
+        ctx.fillText(badge, w / 2, 121);
+
+        // Headline
+        ctx.fillStyle = '#f4faf6';
+        ctx.font = '800 64px "Plus Jakarta Sans", sans-serif';
+        const lines = headline.split('\n');
+        lines.forEach((ln, i) => {
+          ctx.fillText(ln, w / 2, 224 + i * 76);
+        });
+
+        // Subline
+        ctx.fillStyle = '#a8c2b3';
+        ctx.font = '500 30px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText(subline, w / 2, 224 + lines.length * 76 + 18);
+        ctx.textAlign = 'left';
+      }
+
+      async function init() {
+        await document.fonts.ready;
+        const logoImg = await loadImage('/logo.jpeg');
+
+        const featuredRow = document.getElementById('featuredRow');
+        const screensGrid = document.getElementById('screensGrid');
+
+        // 1. Feature Graphic (1024 x 500, 24-bit JPEG, 15% safe zone)
+        createCard({
+          title: 'Feature Graphic (Mandatory)',
+          spec: '1024 × 500 px · 24-bit JPEG · No Alpha',
+          filename: 'memokernel-feature-graphic-1024x500.jpg',
+          mime: 'image/jpeg',
+          width: 1024,
+          height: 500,
+          container: featuredRow,
+          drawFn: (ctx, w, h) => {
+            const grad = ctx.createLinearGradient(0, 0, w, h);
+            grad.addColorStop(0, '#0c2317');
+            grad.addColorStop(0.55, '#09150f');
+            grad.addColorStop(1, '#1a2414');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, w, h);
+
+            const glow1 = ctx.createRadialGradient(220, 250, 20, 220, 250, 360);
+            glow1.addColorStop(0, 'rgba(34, 197, 94, 0.24)');
+            glow1.addColorStop(1, 'rgba(34, 197, 94, 0)');
+            ctx.fillStyle = glow1;
+            ctx.fillRect(0, 0, w, h);
+
+            const glow2 = ctx.createRadialGradient(840, 120, 10, 840, 120, 300);
+            glow2.addColorStop(0, 'rgba(245, 158, 11, 0.18)');
+            glow2.addColorStop(1, 'rgba(245, 158, 11, 0)');
+            ctx.fillStyle = glow2;
+            ctx.fillRect(0, 0, w, h);
+
+            // Safe zone: x >= 154, y >= 75, right <= 870, bottom <= 425
+            // Left: Brand Logo + Headline + Feature Pills
+            if (logoImg) {
+              fillRoundRect(ctx, 110, 112, 86, 86, 22, '#ffffff', 'rgba(245,158,11,0.55)', 3);
+              ctx.save();
+              roundRect(ctx, 114, 116, 78, 78, 18);
+              ctx.clip();
+              ctx.drawImage(logoImg, 114, 116, 78, 78);
+              ctx.restore();
+            }
+
+            ctx.fillStyle = '#f3f9f5';
+            ctx.font = '800 56px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText('MemoKernel', 214, 160);
+
+            ctx.fillStyle = '#4ade80';
+            ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText('Your AI Second Brain', 216, 194);
+
+            ctx.fillStyle = '#c6d8cc';
+            ctx.font = '500 21px "Plus Jakarta Sans", sans-serif';
+            drawWrappedText(
+              ctx,
+              'Persistent personal memory, proactive reminders, Cloud Vault OCR & Telegram sync in one workspace.',
+              110,
+              250,
+              490,
+              31,
+              3
+            );
+
+            // Feature chips inside safe zone
+            const chips = ['🧠 Memory', '🔔 Reminders', '☁️ R2 Vault', '✈️ Telegram'];
+            let cx = 110;
+            chips.forEach((chip) => {
+              ctx.font = '700 16px "Plus Jakarta Sans", sans-serif';
+              const cw = ctx.measureText(chip).width + 26;
+              fillRoundRect(ctx, cx, 356, cw, 38, 999, '#13261c', '#294737', 1.5);
+              ctx.fillStyle = '#e2f2e8';
+              ctx.fillText(chip, cx + 13, 381);
+              cx += cw + 10;
+            });
+
+            // Right: Sleek Mini App Preview Card
+            fillRoundRect(ctx, 646, 88, 272, 326, 28, '#111c16', '#2b4737', 2.5);
+            ctx.fillStyle = '#86efac';
+            ctx.font = '700 13px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText('AI SECOND BRAIN', 670, 122);
+            ctx.fillStyle = '#f3f9f5';
+            ctx.font = '800 21px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText('Good Morning', 670, 152);
+
+            fillRoundRect(ctx, 670, 174, 224, 58, 14, '#17261e', '#284033', 1.5);
+            ctx.fillStyle = '#f59e0b';
+            ctx.font = '700 14px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText('⏰ Product Launch Call', 684, 199);
+            ctx.fillStyle = '#9eb6a8';
+            ctx.font = '500 12px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText('Tomorrow · 9:00 AM', 684, 220);
+
+            fillRoundRect(ctx, 670, 244, 224, 58, 14, '#17261e', '#284033', 1.5);
+            ctx.fillStyle = '#4ade80';
+            ctx.font = '700 14px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText('🧠 Prefers concise notes', 684, 269);
+            ctx.fillStyle = '#9eb6a8';
+            ctx.font = '500 12px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText('Synced across Web & App', 684, 290);
+
+            fillRoundRect(ctx, 670, 314, 224, 74, 14, '#14532d', '#22c55e', 1.5);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '700 14px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText('💬 Ask MemoKernel...', 686, 348);
+            ctx.fillStyle = '#bbf7d0';
+            ctx.font = '500 12px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText('Voice · Photos · PDFs', 686, 370);
+          },
+        });
+
+        // 2. App Icon (512 x 512, 32-bit PNG, full-bleed square)
+        createCard({
+          title: 'App Icon (Full-Bleed)',
+          spec: '512 × 512 px · 32-bit PNG · No Rounded Mask',
+          filename: 'memokernel-app-icon-512x512.png',
+          mime: 'image/png',
+          width: 512,
+          height: 512,
+          boxClass: 'icon-box',
+          container: featuredRow,
+          drawFn: (ctx, w, h) => {
+            const bg = ctx.createLinearGradient(0, 0, w, h);
+            bg.addColorStop(0, '#14532d');
+            bg.addColorStop(1, '#091a11');
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, w, h);
+            if (logoImg) {
+              ctx.drawImage(logoImg, 0, 0, w, h);
+            }
+          },
+        });
+
+        // 3. Phone Screenshots (6 × 1080 x 1920, 24-bit JPEG)
+        const screenshots = [
+          {
+            title: '01. Home Dashboard',
+            filename: 'memokernel-screenshot-01-home-1080x1920.jpg',
+            badge: 'AI SECOND BRAIN',
+            headline: 'Your Daily\nAI Dashboard',
+            subline: 'Reminders, memories, vault & finances at a glance',
+            activeTab: 0,
+            screenTitle: 'MemoKernel',
+            body: (ctx, x, y, w) => {
+              // Greeting card
+              fillRoundRect(ctx, x, y, w, 240, 28, '#132a1e', '#24593c', 2);
+              ctx.fillStyle = '#4ade80';
+              ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
+              ctx.fillText('THURSDAY, DEC 17', x + 28, y + 48);
+              ctx.fillStyle = '#f3f9f5';
+              ctx.font = '800 38px "Plus Jakarta Sans", sans-serif';
+              ctx.fillText('Good Morning, Nadia', x + 28, y + 102);
+              fillRoundRect(ctx, x + 28, y + 132, w - 56, 76, 20, '#0d1a13', '#284033', 2);
+              ctx.fillStyle = '#9eb6a8';
+              ctx.font = '500 23px "Plus Jakarta Sans", sans-serif';
+              ctx.fillText('✨ Ask MemoKernel anything...', x + 52, y + 178);
+
+              // 4 Stat cards
+              const stats = [
+                { icon: '🔔', label: 'Upcoming', val: '4', sub: 'Reminders', col: '#f59e0b' },
+                { icon: '🧠', label: 'Memories', val: '38', sub: '14 graph links', col: '#22c55e' },
+                { icon: '☁️', label: 'Cloud Vault', val: '12', sub: 'Docs & Photos', col: '#38bdf8' },
+                { icon: '💰', label: 'Spent', val: '$240', sub: 'Income $1,800', col: '#a78bfa' },
+              ];
+              const cw = (w - 20) / 2;
+              stats.forEach((s, i) => {
+                const col = i % 2;
+                const row = Math.floor(i / 2);
+                const sx = x + col * (cw + 20);
+                const sy = y + 266 + row * 184;
+                fillRoundRect(ctx, sx, sy, cw, 164, 24, '#111c16', '#263c30', 2);
+                ctx.fillStyle = '#9eb6a8';
+                ctx.font = '600 21px "Plus Jakarta Sans", sans-serif';
+                ctx.fillText(`${s.icon}  ${s.label}`, sx + 22, sy + 46);
+                ctx.fillStyle = '#f3f9f5';
+                ctx.font = '800 42px "Plus Jakarta Sans", sans-serif';
+                ctx.fillText(s.val, sx + 22, sy + 106);
+                ctx.fillStyle = s.col;
+                ctx.font = '600 19px "Plus Jakarta Sans", sans-serif';
+                ctx.fillText(s.sub, sx + 22, sy + 140);
+              });
+
+              // Upcoming Reminders preview
+              ctx.fillStyle = '#f3f9f5';
+              ctx.font = '800 26px "Plus Jakarta Sans", sans-serif';
+              ctx.fillText('Upcoming Reminders', x, y + 675);
+
+              const rems = [
+                ['Product Launch Call', 'Tomorrow · 9:00 AM'],
+                ['Submit Quarterly Report', 'Fri, Dec 18 · 3:00 PM'],
+              ];
+              rems.forEach((r, i) => {
+                const ry = y + 700 + i * 114;
+                fillRoundRect(ctx, x, ry, w, 98, 20, '#111c16', '#263c30', 2);
+                ctx.fillStyle = '#f59e0b';
+                ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
+                ctx.fillText('⏰', x + 24, ry + 58);
+                ctx.fillStyle = '#f3f9f5';
+                ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
+                ctx.fillText(r[0], x + 70, ry + 45);
+                ctx.fillStyle = '#9eb6a8';
+                ctx.font = '500 20px "Plus Jakarta Sans", sans-serif';
+                ctx.fillText(r[1], x + 70, ry + 78);
+              });
+            },
+          },
+          {
+            title: '02. Persistent AI Chat',
+            filename: 'memokernel-screenshot-02-chat-1080x1920.jpg',
+            badge: 'MULTIMODAL AI CHAT',
+            headline: 'Chat Naturally.\nRemembers Everything.',
+            subline: 'Recall saved photos, PDFs, voice notes & personal facts',
+            activeTab: 0,
+            screenTitle: 'MemoKernel',
+            body: (ctx, x, y, w) => {
+              // User bubble 1
+              fillRoundRect(ctx, x + 150, y + 10, w - 150, 96, 26, '#15803d', null);
+              ctx.fillStyle = '#ffffff';
+              ctx.font = '600 24px "Plus Jakarta Sans", sans-serif';
+              drawWrappedText(ctx, 'Remember I live in Berlin and prefer concise bullet points.', x + 176, y + 48, w - 200, 32, 2);
+
+              // Assistant bubble 1
+              fillRoundRect(ctx, x, y + 130, w - 70, 146, 26, '#111c16', '#263c30', 2);
+              ctx.fillStyle = '#f3f9f5';
+              ctx.font = '500 23px "Plus Jakarta Sans", sans-serif';
+              drawWrappedText(ctx, 'Got it! Saved to your persistent memory:\n• Location: Berlin\n• Style: Concise bullet points', x + 26, y + 170, w - 122, 34, 3);
+              ctx.fillStyle = '#84a08f';
+              ctx.font = '500 18px "JetBrains Mono", monospace';
+              ctx.fillText('gemini-2.5-flash · 412ms   📋 Copy   ⚑ Report', x + 26, y + 258);
+
+              // User bubble 2
+              fillRoundRect(ctx, x + 180, y + 306, w - 180, 76, 26, '#15803d', null);
+              ctx.fillStyle = '#ffffff';
+              ctx.font = '600 24px "Plus Jakarta Sans", sans-serif';
+              ctx.fillText('Show my saved flight ticket PDF', x + 206, y + 353);
+
+              // Assistant bubble 2 with Vault Card
+              fillRoundRect(ctx, x, y + 408, w - 50, 320, 26, '#111c16', '#263c30', 2);
+              ctx.fillStyle = '#f3f9f5';
+              ctx.font = '500 23px "Plus Jakarta Sans", sans-serif';
+              drawWrappedText(ctx, 'Here is your flight ticket from Cloud Vault:\n• Flight LH 192 — Berlin to Munich\n• Departure: Dec 20 at 10:30 AM', x + 26, y + 448, w - 102, 34, 3);
+
+              fillRoundRect(ctx, x + 24, y + 570, w - 98, 96, 18, '#17261e', '#2a4636', 2);
+              ctx.fillStyle = '#4ade80';
+              ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+              ctx.fillText('📄  Lufthansa-Ticket-Dec20.pdf', x + 46, y + 612);
+              ctx.fillStyle = '#9eb6a8';
+              ctx.font = '500 19px "Plus Jakarta Sans", sans-serif';
+              ctx.fillText('Tap to open from Cloud Vault ↗', x + 46, y + 646);
+
+              ctx.fillStyle = '#84a08f';
+              ctx.font = '500 18px "JetBrains Mono", monospace';
+              ctx.fillText('gemini-2.5-flash · 580ms   📋 Copy   ⚑ Report', x + 26, y + 706);
+
+              // Composer bar
+              fillRoundRect(ctx, x, y + 810, w, 86, 43, '#17261e', '#284033', 2);
+              ctx.fillStyle = '#9eb6a8';
+              ctx.font = '500 22px "Plus Jakarta Sans", sans-serif';
+              ctx.fillText('📎  Ask anything or attach PDF / photo...', x + 28, y + 860);
+            },
+          },
+          {
+            title: '03. Memory & Knowledge Graph',
+            filename: 'memokernel-screenshot-03-memory-1080x1920.jpg',
+            badge: 'PERSISTENT MEMORY',
+            headline: 'Long-Term Memory\n& Knowledge Graph',
+            subline: 'Auto-extracts facts, preferences, goals & relationships',
+            activeTab: 1,
+            screenTitle: 'Memory & Graph',
+            body: (ctx, x, y, w) => {
+              // Segmented tabs
+              fillRoundRect(ctx, x, y, w, 72, 20, '#16251d', '#263c30', 2);
+              fillRoundRect(ctx, x + 8, y + 8, w / 2 - 12, 56, 15, '#15803d', null);
+              ctx.fillStyle = '#ffffff';
+              ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText('Memories (38)', x + w * 0.25, y + 44);
+              ctx.fillStyle = '#9eb6a8';
+              ctx.fillText('Knowledge Graph (14)', x + w * 0.75, y + 44);
+              ctx.textAlign = 'left';
+
+              const cards = [
+                { cat: 'PREFERENCE', col: '#38bdf8', text: 'Prefers concise bullet-point summaries for all technical answers.' },
+                { cat: 'FACT', col: '#22c55e', text: 'Lives in Berlin (UTC+1) and works as a Product Designer.' },
+                { cat: 'GOAL', col: '#f59e0b', text: 'Preparing for AWS Solutions Architect certification in March.' },
+                { cat: 'CONSTRAINT', col: '#fbbf24', text: 'Vegetarian diet — avoid meat & seafood in restaurant suggestions.' },
+              ];
+              cards.forEach((c, i) => {
+                const cy = y + 102 + i * 184;
+                fillRoundRect(ctx, x, cy, w, 164, 22, '#111c16', '#263c30', 2);
+                fillRoundRect(ctx, x + 22, cy + 20, 174, 34, 999, 'rgba(34,197,94,0.12)', c.col, 1.5);
+                ctx.fillStyle = c.col;
+                ctx.font = '800 16px "Plus Jakarta Sans", sans-serif';
+                ctx.fillText(c.cat, x + 40, cy + 43);
+                ctx.fillStyle = '#f3f9f5';
+                ctx.font = '500 23px "Plus Jakarta Sans", sans-serif';
+                drawWrappedText(ctx, c.text, x + 22, cy + 92, w - 44, 34, 2);
+              });
+            },
+          },
+          {
+            title: '04. Proactive Reminders',
+            filename: 'memokernel-screenshot-04-reminders-1080x1920.jpg',
+            badge: 'SMART REMINDERS',
+            headline: 'Never Miss\nan Important Beat',
+            subline: 'Recurring alerts + 2-way Google Calendar & Telegram sync',
+            activeTab: 3,
+            screenTitle: 'Proactive Reminders',
+            body: (ctx, x, y, w) => {
+              const items = [
+                { day: '18', mon: 'DEC', title: 'Investor Sync Call', time: '9:00 AM · Weekly', col: '#f59e0b' },
+                { day: '18', mon: 'DEC', title: 'Take Evening Vitamins', time: '8:30 PM · Daily', col: '#22c55e' },
+                { day: '20', mon: 'DEC', title: 'Flight to Munich (LH 192)', time: '10:30 AM · One-time', col: '#38bdf8' },
+                { day: '24', mon: 'DEC', title: 'Pay Cloud Server Invoice', time: '11:00 AM · Monthly', col: '#a78bfa' },
+              ];
+              items.forEach((it, i) => {
+                const ry = y + 12 + i * 212;
+                fillRoundRect(ctx, x, ry, w, 192, 24, '#111c16', '#263c30', 2);
+                fillRoundRect(ctx, x + 20, ry + 22, 86, 94, 18, '#17261e', it.col, 2);
+                ctx.textAlign = 'center';
+                ctx.fillStyle = it.col;
+                ctx.font = '800 17px "Plus Jakarta Sans", sans-serif';
+                ctx.fillText(it.mon, x + 63, ry + 52);
+                ctx.fillStyle = '#f3f9f5';
+                ctx.font = '800 34px "Plus Jakarta Sans", sans-serif';
+                ctx.fillText(it.day, x + 63, ry + 94);
+                ctx.textAlign = 'left';
+
+                ctx.fillStyle = '#f3f9f5';
+                ctx.font = '700 26px "Plus Jakarta Sans", sans-serif';
+                ctx.fillText(it.title, x + 128, ry + 56);
+                ctx.fillStyle = '#9eb6a8';
+                ctx.font = '500 21px "Plus Jakarta Sans", sans-serif';
+                ctx.fillText(it.time, x + 128, ry + 92);
+
+                fillRoundRect(ctx, x + 20, ry + 132, 165, 42, 12, 'rgba(245,158,11,0.14)', null);
+                ctx.fillStyle = '#fbbf24';
+                ctx.font = '700 18px "Plus Jakarta Sans", sans-serif';
+                ctx.fillText('💤 Snooze 1h', x + 42, ry + 159);
+
+                fillRoundRect(ctx, x + 200, ry + 132, 130, 42, 12, 'rgba(34,197,94,0.16)', null);
+                ctx.fillStyle = '#4ade80';
+                ctx.fillText('✓ Done', x + 230, ry + 159);
+              });
+            },
+          },
+          {
+            title: '05. Cloud Vault & Finance',
+            filename: 'memokernel-screenshot-05-vault-finance-1080x1920.jpg',
+            badge: 'VAULT & EXPENSE TRACKER',
+            headline: 'Private Cloud Vault\n& Expense Tracking',
+            subline: 'AI-indexed PDFs, receipts, photos & multi-currency logs',
+            activeTab: 4,
+            screenTitle: 'Cloud Vault & Finance',
+            body: (ctx, x, y, w) => {
+              // Finance summary bar
+              const cols = [
+                { lbl: 'Income', val: '$1,800', col: '#22c55e' },
+                { lbl: 'Expense', val: '$240', col: '#f87171' },
+                { lbl: 'Balance', val: '$1,560', col: '#f59e0b' },
+              ];
+              const bw = (w - 28) / 3;
+              cols.forEach((c, i) => {
+                const bx = x + i * (bw + 14);
+                fillRoundRect(ctx, bx, y, bw, 124, 20, '#111c16', '#263c30', 2);
+                ctx.fillStyle = '#9eb6a8';
+                ctx.font = '600 19px "Plus Jakarta Sans", sans-serif';
+                ctx.fillText(c.lbl, bx + 18, y + 42);
+                ctx.fillStyle = c.col;
+                ctx.font = '800 32px "Plus Jakarta Sans", sans-serif';
+                ctx.fillText(c.val, bx + 18, y + 92);
+              });
+
+              ctx.fillStyle = '#f3f9f5';
+              ctx.font = '800 26px "Plus Jakarta Sans", sans-serif';
+              ctx.fillText('Archived Cloud Vault Files', x, y + 178);
+
+              const files = [
+                { icon: '📄', name: 'Health-Prescription-Dec.pdf', sub: 'PDF · 1.4 MB · AI OCR Indexed', col: '#f87171' },
+                { icon: '🖼️', name: 'Passport-Scan-Front.jpg', sub: 'Image · 890 KB · AI OCR Indexed', col: '#22c55e' },
+                { icon: '📄', name: 'Apartment-Lease-2026.pdf', sub: 'PDF · 2.1 MB · AI OCR Indexed', col: '#f87171' },
+                { icon: '🎵', name: 'Client-Brief-VoiceNote.m4a', sub: 'Audio · 620 KB · Transcribed', col: '#a78bfa' },
+              ];
+              files.forEach((f, i) => {
+                const fy = y + 206 + i * 164;
+                fillRoundRect(ctx, x, fy, w, 144, 22, '#111c16', '#263c30', 2);
+                fillRoundRect(ctx, x + 22, fy + 34, 74, 74, 18, '#17261e', f.col, 2);
+                ctx.font = '700 32px "Plus Jakarta Sans", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(f.icon, x + 59, fy + 82);
+                ctx.textAlign = 'left';
+                ctx.fillStyle = '#f3f9f5';
+                ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
+                ctx.fillText(f.name, x + 116, fy + 64);
+                ctx.fillStyle = '#9eb6a8';
+                ctx.font = '500 20px "Plus Jakarta Sans", sans-serif';
+                ctx.fillText(f.sub, x + 116, fy + 100);
+              });
+            },
+          },
+          {
+            title: '06. Connected Hub & 10 Languages',
+            filename: 'memokernel-screenshot-06-hub-1080x1920.jpg',
+            badge: 'GLOBAL & SYNCED',
+            headline: 'Telegram, Calendar\n& 10 Languages',
+            subline: 'Native Bengali, Arabic RTL, Hindi, English & Dark Mode',
+            activeTab: 4,
+            screenTitle: 'Hub & Settings',
+            body: (ctx, x, y, w) => {
+              // Telegram Sync Card
+              fillRoundRect(ctx, x, y, w, 200, 24, '#111c16', '#263c30', 2);
+              ctx.fillStyle = '#f3f9f5';
+              ctx.font = '800 26px "Plus Jakarta Sans", sans-serif';
+              ctx.fillText('✈️  Telegram Sync', x + 26, y + 54);
+              ctx.fillStyle = '#4ade80';
+              ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
+              ctx.fillText('● Connected · Live sync active', x + 26, y + 92);
+              fillRoundRect(ctx, x + 26, y + 118, w - 52, 56, 16, '#15803d', null);
+              ctx.fillStyle = '#ffffff';
+              ctx.font = '700 21px "Plus Jakarta Sans", sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText('Open Telegram ↗', x + w / 2, y + 154);
+              ctx.textAlign = 'left';
+
+              // Google Calendar Card
+              fillRoundRect(ctx, x, y + 224, w, 174, 24, '#111c16', '#263c30', 2);
+              ctx.fillStyle = '#f3f9f5';
+              ctx.font = '800 26px "Plus Jakarta Sans", sans-serif';
+              ctx.fillText('📅  Google Calendar 2-Way Sync', x + 26, y + 278);
+              ctx.fillStyle = '#9eb6a8';
+              ctx.font = '500 21px "Plus Jakarta Sans", sans-serif';
+              ctx.fillText('Auto-sync reminders & calendar events', x + 26, y + 318);
+              ctx.fillStyle = '#4ade80';
+              ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
+              ctx.fillText('✓ Encrypted OAuth2 · Active', x + 26, y + 362);
+
+              // Languages Card
+              fillRoundRect(ctx, x, y + 422, w, 250, 24, '#111c16', '#263c30', 2);
+              ctx.fillStyle = '#f3f9f5';
+              ctx.font = '800 26px "Plus Jakarta Sans", sans-serif';
+              ctx.fillText('🌐  10 Global Languages', x + 26, y + 476);
+              const langs = ['English', 'বাংলা', 'العربية', 'हिन्दी', 'Español', 'Français', 'Deutsch', '中文'];
+              let lx = x + 26;
+              let ly = y + 510;
+              langs.forEach((l) => {
+                ctx.font = '700 21px "Plus Jakarta Sans", sans-serif';
+                const lw = ctx.measureText(l).width + 34;
+                if (lx + lw > x + w - 24) {
+                  lx = x + 26;
+                  ly += 58;
+                }
+                fillRoundRect(ctx, lx, ly, lw, 46, 999, '#17261e', '#2a4636', 1.5);
+                ctx.fillStyle = '#e2f2e8';
+                ctx.fillText(l, lx + 17, ly + 31);
+                lx += lw + 12;
+              });
+
+              // Dark Mode Switch Card
+              fillRoundRect(ctx, x, y + 696, w, 114, 24, '#111c16', '#263c30', 2);
+              ctx.fillStyle = '#f3f9f5';
+              ctx.font = '700 25px "Plus Jakarta Sans", sans-serif';
+              ctx.fillText('🌙  Obsidian Dark Mode', x + 26, y + 748);
+              ctx.fillStyle = '#9eb6a8';
+              ctx.font = '500 19px "Plus Jakarta Sans", sans-serif';
+              ctx.fillText('High-contrast theme active', x + 26, y + 782);
+              fillRoundRect(ctx, x + w - 102, y + 732, 74, 40, 999, '#22c55e', null);
+              ctx.beginPath();
+              ctx.arc(x + w - 48, y + 752, 16, 0, Math.PI * 2);
+              ctx.fillStyle = '#ffffff';
+              ctx.fill();
+            },
+          },
+        ];
+
+        screenshots.forEach((sc) => {
+          createCard({
+            title: sc.title,
+            spec: '1080 × 1920 px · 9:16 JPEG · No Alpha',
+            filename: sc.filename,
+            mime: 'image/jpeg',
+            width: 1080,
+            height: 1920,
+            boxClass: 'phone-box',
+            container: screensGrid,
+            drawFn: (ctx, w, h) => {
+              drawScreenshotBg(ctx, w, h, sc.badge, sc.headline, sc.subline);
+              drawPhoneShell(ctx, 96, 468, w - 192, h - 520, logoImg, sc.activeTab, sc.screenTitle, sc.body);
+            },
+          });
+        });
+
+        // Download All button
+        document.getElementById('downloadAllBtn').addEventListener('click', () => {
+          ASSETS.forEach((asset, i) => {
+            setTimeout(() => {
+              downloadCanvas(asset.canvas, asset.filename, asset.mime);
+            }, i * 260);
+          });
+        });
+      }
+
+      init();
+    </script>
+  </body>
+</html>

@@ -192,6 +192,9 @@ export async function createApp(customStore?: IMemoryStore) {
   app.get('/terms', (_req, res) => {
     res.sendFile(path.join(publicDir, 'terms.html'));
   });
+  app.get('/playstoreassets', (_req, res) => {
+    res.sendFile(path.join(publicDir, 'playstoreassets.html'));
+  });
   app.get('*', (_req, res) => {
     res.sendFile(path.join(publicDir, 'index.html'));
   });
