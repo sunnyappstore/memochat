@@ -170,7 +170,7 @@ class HomeDashboardPage extends StatelessWidget {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
             children: [
-              // Hero Greeting & Ask AI Bar
+              // Flagship Hero Greeting & Ask AI Card
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
@@ -178,47 +178,70 @@ class HomeDashboardPage extends StatelessWidget {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: isDark
-                        ? [const Color(0xFF132A1E), const Color(0xFF0E1D16)]
-                        : [const Color(0xFFECFDF3), const Color(0xFFFEF7E6)],
+                        ? const [Color(0xFF143524), Color(0xFF0C2217), Color(0xFF0A1912)]
+                        : const [AppColors.emeraldDeep, AppColors.emeraldPrimary],
                   ),
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(22),
                   border: Border.all(
-                    color: AppColors.emeraldPrimary.withValues(alpha: isDark ? 0.35 : 0.22),
+                    color: AppColors.emeraldLight.withValues(alpha: isDark ? 0.3 : 0.2),
                   ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.emeraldPrimary.withValues(alpha: isDark ? 0.22 : 0.24),
+                      blurRadius: 20,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      todayLabel.toUpperCase(),
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.7,
-                        color: AppColors.emeraldText(isDark),
-                      ),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            todayLabel.toUpperCase(),
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.7,
+                              color: Color(0xFFA7F3D0),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 10),
                     Text(
                       '${_greeting(context)}, ${_firstName()}',
                       style: theme.textTheme.headlineMedium?.copyWith(
-                        fontSize: 22,
+                        fontSize: 23,
                         fontWeight: FontWeight.w800,
-                        color: inkPrimary,
+                        color: Colors.white,
+                        letterSpacing: -0.3,
                       ),
                     ),
                     const SizedBox(height: 14),
                     Material(
-                      color: surface,
-                      borderRadius: BorderRadius.circular(14),
+                      color: isDark ? const Color(0xFF0E1B14) : Colors.white,
+                      borderRadius: BorderRadius.circular(15),
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(15),
                         onTap: onOpenChat,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: border),
+                            borderRadius: BorderRadius.circular(15),
+                            border: Border.all(
+                              color: isDark
+                                  ? AppColors.emeraldLight.withValues(alpha: 0.25)
+                                  : Colors.white.withValues(alpha: 0.6),
+                            ),
                           ),
                           child: Row(
                             children: [
@@ -242,13 +265,15 @@ class HomeDashboardPage extends StatelessWidget {
                               ),
                               const SizedBox(width: 8),
                               Container(
-                                padding: const EdgeInsets.all(6),
+                                padding: const EdgeInsets.all(7),
                                 decoration: const BoxDecoration(
-                                  color: AppColors.emeraldPrimary,
+                                  gradient: LinearGradient(
+                                    colors: [AppColors.emeraldLight, AppColors.emeraldPrimary],
+                                  ),
                                   shape: BoxShape.circle,
                                 ),
                                 child: const Icon(
-                                  Icons.chat_bubble_rounded,
+                                  Icons.arrow_forward_rounded,
                                   size: 14,
                                   color: Colors.white,
                                 ),
@@ -268,13 +293,17 @@ class HomeDashboardPage extends StatelessWidget {
               LayoutBuilder(
                 builder: (context, constraints) {
                   final cols = constraints.maxWidth >= 620 ? 4 : 2;
-                  return GridView.count(
-                    crossAxisCount: cols,
+                  final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+                  final statExtent = (114 * textScale).clamp(112.0, 152.0);
+                  return GridView(
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: cols,
+                      mainAxisSpacing: 11,
+                      crossAxisSpacing: 11,
+                      mainAxisExtent: statExtent,
+                    ),
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
-                    mainAxisSpacing: 10,
-                    crossAxisSpacing: 10,
-                    childAspectRatio: cols == 4 ? 1.35 : 1.55,
                     children: [
                       _OverviewStatCard(
                         icon: Icons.notifications_active_outlined,
@@ -317,47 +346,69 @@ class HomeDashboardPage extends StatelessWidget {
                 },
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 22),
 
-              // Quick AI Actions
+              // Quick AI Actions (Symmetrical 2x2 Grid)
               _SectionHeader(title: context.l10n('home_quick_actions'), isDark: isDark),
               const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final (icon, accent, label, prompt) in quickActions)
-                    Material(
-                      color: surface,
-                      borderRadius: BorderRadius.circular(999),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(999),
-                        onTap: () => onOpenChatWithPrompt(prompt),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: border),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(icon, size: 15, color: accent),
-                              const SizedBox(width: 6),
-                              Text(
-                                label,
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: inkPrimary,
-                                ),
+              Builder(
+                builder: (context) {
+                  final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+                  final actionExtent = (52 * textScale).clamp(50.0, 72.0);
+                  return GridView(
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      mainAxisSpacing: 9,
+                      crossAxisSpacing: 9,
+                      mainAxisExtent: actionExtent,
+                    ),
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    children: [
+                      for (final (icon, accent, label, prompt) in quickActions)
+                        Material(
+                          color: surface,
+                          borderRadius: BorderRadius.circular(14),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: () => onOpenChatWithPrompt(prompt),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: border),
                               ),
-                            ],
+                              child: Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(6),
+                                    decoration: BoxDecoration(
+                                      color: accent.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(9),
+                                    ),
+                                    child: Icon(icon, size: 15, color: accent),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: inkPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                ],
+                    ],
+                  );
+                },
               ),
 
               const SizedBox(height: 22),
@@ -547,15 +598,24 @@ class _OverviewStatCard extends StatelessWidget {
 
     return Material(
       color: surface,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(18),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.all(13),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(color: border),
+            boxShadow: isDark
+                ? null
+                : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.03),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -564,10 +624,10 @@ class _OverviewStatCard extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(6),
+                    padding: const EdgeInsets.all(6.5),
                     decoration: BoxDecoration(
                       color: accent.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(9),
                     ),
                     child: Icon(icon, size: 15, color: accent),
                   ),
@@ -579,11 +639,12 @@ class _OverviewStatCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                         color: inkMuted,
                       ),
                     ),
                   ),
+                  Icon(Icons.chevron_right_rounded, size: 15, color: inkMuted),
                 ],
               ),
               Column(
@@ -594,8 +655,9 @@ class _OverviewStatCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 20,
+                      fontSize: 22,
                       fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
                       color: inkPrimary,
                     ),
                   ),

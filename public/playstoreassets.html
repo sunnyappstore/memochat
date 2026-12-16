@@ -726,7 +726,10 @@
 
       async function init() {
         await document.fonts.ready;
-        const logoImg = await loadImage('/logo.jpeg');
+        const [logoImg, realHomeImg] = await Promise.all([
+          loadImage('/logo.jpeg'),
+          loadImage('/playstore-home.jpg'),
+        ]);
 
         const featuredRow = document.getElementById('featuredRow');
         const screensGrid = document.getElementById('screensGrid');
@@ -802,51 +805,19 @@
               cx += cw + 10;
             });
 
-            // Right: Sleek Pixel phone peeking cleanly inside safe area
-            drawPixelFrame(ctx, 648, 48, 294, 434, (pctx, sx, sy, sw, sh) => {
-              pctx.fillStyle = '#09110d';
-              pctx.fillRect(sx, sy, sw, sh);
-
-              pctx.fillStyle = '#111c16';
-              pctx.fillRect(sx, sy, sw, 68);
-              pctx.fillStyle = '#f3f9f5';
-              pctx.font = '800 15px "Plus Jakarta Sans", sans-serif';
-              pctx.fillText('MemoKernel', sx + 18, sy + 46);
-              pctx.fillStyle = '#22c55e';
-              pctx.font = '700 11px "Plus Jakarta Sans", sans-serif';
-              pctx.fillText('● AI Second Brain', sx + 18, sy + 60);
-
-              fillRoundRect(pctx, sx + 14, sy + 82, sw - 28, 72, 14, '#132a1e', '#24593c', 1.5);
-              pctx.fillStyle = '#4ade80';
-              pctx.font = '700 10px "Plus Jakarta Sans", sans-serif';
-              pctx.fillText('GOOD MORNING', sx + 26, sy + 102);
-              pctx.fillStyle = '#f3f9f5';
-              pctx.font = '800 15px "Plus Jakarta Sans", sans-serif';
-              pctx.fillText('Ask MemoKernel...', sx + 26, sy + 126);
-
-              fillRoundRect(pctx, sx + 14, sy + 166, sw - 28, 56, 12, '#111c16', '#263c30', 1.5);
-              pctx.fillStyle = '#f59e0b';
-              pctx.font = '700 12px "Plus Jakarta Sans", sans-serif';
-              pctx.fillText('⏰ Launch Call · 9:00 AM', sx + 26, sy + 190);
-              pctx.fillStyle = '#9eb6a8';
-              pctx.font = '500 10px "Plus Jakarta Sans", sans-serif';
-              pctx.fillText('Google Calendar synced', sx + 26, sy + 208);
-
-              fillRoundRect(pctx, sx + 14, sy + 232, sw - 28, 56, 12, '#111c16', '#263c30', 1.5);
-              pctx.fillStyle = '#38bdf8';
-              pctx.font = '700 12px "Plus Jakarta Sans", sans-serif';
-              pctx.fillText('📄 Prescription.pdf', sx + 26, sy + 256);
-              pctx.fillStyle = '#9eb6a8';
-              pctx.font = '500 10px "Plus Jakarta Sans", sans-serif';
-              pctx.fillText('Indexed in Cloud Vault', sx + 26, sy + 274);
-
-              fillRoundRect(pctx, sx + 14, sy + 298, sw - 28, 54, 12, '#15803d', null);
-              pctx.fillStyle = '#ffffff';
-              pctx.font = '700 12px "Plus Jakarta Sans", sans-serif';
-              pctx.textAlign = 'center';
-              pctx.fillText('💬 Open AI Chat', sx + sw / 2, sy + 330);
-              pctx.textAlign = 'left';
-            });
+            // Right: Sleek Pixel phone peeking cleanly inside safe area (uses real Home Dashboard screenshot!)
+            drawPixelFrame(
+              ctx,
+              648,
+              42,
+              294,
+              444,
+              (pctx, sx, sy, sw, sh) => {
+                pctx.fillStyle = '#09110d';
+                pctx.fillRect(sx, sy, sw, sh);
+              },
+              realHomeImg
+            );
           },
         });
 
@@ -872,11 +843,12 @@
         // 3. 6 Phone Screenshots (1080 x 1920, Realistic Pixel Frame)
         const screenshots = [
           {
-            title: '01. Home Dashboard',
+            title: '01. Home Dashboard (Real App)',
             filename: 'memokernel-screenshot-01-home-1080x1920.jpg',
             badge: 'AI SECOND BRAIN',
             headline: 'Your Daily\nAI Dashboard',
             subline: 'Reminders, memories, vault & finances in one glance',
+            defaultImg: realHomeImg,
             appOpts: {
               showLogo: true,
               liveDot: true,
@@ -1321,7 +1293,7 @@
                 (pctx, sx, sy, sw, sh) => {
                   drawMemoKernelScreen(pctx, sx, sy, sw, sh, logoImg, sc.appOpts, sc.body);
                 },
-                customImg
+                customImg || sc.defaultImg || null
               );
             },
           });
