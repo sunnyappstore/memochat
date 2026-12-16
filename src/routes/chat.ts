@@ -340,7 +340,7 @@ export function createChatRouter(deps: {
     const reportId = `rpt_${Date.now()}`;
     console.warn('[AI_CONTENT_REPORT]', {
       reportId,
-      userId: req.authUser?.id,
+      userId: req.authUser?.sub,
       messageId: parsed.data.messageId ?? null,
       conversationId: parsed.data.conversationId ?? null,
       reason: parsed.data.reason,
