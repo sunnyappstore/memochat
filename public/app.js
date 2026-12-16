@@ -499,37 +499,18 @@ function renderVaultFileEmbed(fileId) {
   const safeUrl = escapeHtml(file.downloadUrl);
   const safeName = escapeHtml(file.filename || 'Saved file');
   if (file.kind === 'image') {
-    return `
-      <div class="chat-vault-embed">
-        <a href="${safeUrl}" target="_blank" rel="noreferrer" title="Open full image">
-          <img src="${safeUrl}" alt="${safeName}" class="chat-vault-img" loading="lazy" />
-        </a>
-        <div class="chat-vault-caption">
-          <span>🖼️ ${safeName}</span>
-          <a href="${safeUrl}" target="_blank" rel="noreferrer">Open ↗</a>
-        </div>
-      </div>`;
+    return `<div class="chat-vault-embed"><a class="chat-vault-img-link" href="${safeUrl}" target="_blank" rel="noreferrer" title="Open full image"><img src="${safeUrl}" alt="${safeName}" class="chat-vault-img" loading="lazy" /></a><div class="chat-vault-caption"><span class="chat-vault-name">🖼️ ${safeName}</span><a class="chat-vault-btn" href="${safeUrl}" target="_blank" rel="noreferrer">Open ↗</a></div></div>`;
   }
   if (file.kind === 'audio') {
-    return `
-      <div class="chat-vault-embed">
-        <audio controls src="${safeUrl}" class="chat-vault-audio"></audio>
-        <div class="chat-vault-caption">
-          <span>🎵 ${safeName}</span>
-          <a href="${safeUrl}" target="_blank" rel="noreferrer">Download ↗</a>
-        </div>
-      </div>`;
+    return `<div class="chat-vault-embed"><audio controls src="${safeUrl}" class="chat-vault-audio"></audio><div class="chat-vault-caption"><span class="chat-vault-name">🎵 ${safeName}</span><a class="chat-vault-btn" href="${safeUrl}" target="_blank" rel="noreferrer">Download ↗</a></div></div>`;
   }
-  return `
-    <a class="chat-vault-file" href="${safeUrl}" target="_blank" rel="noreferrer">
-      <span>📄 ${safeName}</span>
-      <span class="chat-vault-open">Open ↗</span>
-    </a>`;
+  return `<a class="chat-vault-file" href="${safeUrl}" target="_blank" rel="noreferrer"><span class="chat-vault-name">📄 ${safeName}</span><span class="chat-vault-btn">Open ↗</span></a>`;
 }
 
 function formatMarkdown(str) {
-  return escapeHtml(str)
-    .replace(/\[\[VAULT_FILE:([a-zA-Z0-9_-]+)\]\]/g, (_m, id) => renderVaultFileEmbed(id))
+  const normalized = String(str ?? '').replace(/\n*\s*(\[\[VAULT_FILE:[a-zA-Z0-9_-]+\]\])\s*\n*/g, '\n$1\n').trim();
+  return escapeHtml(normalized)
+    .replace(/\n?\[\[VAULT_FILE:([a-zA-Z0-9_-]+)\]\]\n?/g, (_m, id) => renderVaultFileEmbed(id))
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|\s)\*([^*]+)\*(?=\s|[.,!?:;]|$)/g, '$1<em>$2</em>');
