@@ -64,8 +64,9 @@ export class PostgresPgVectorStore implements IMemoryStore {
   private pool: pg.Pool;
 
   constructor(databaseUrl: string) {
+    const normalizedUrl = databaseUrl.replace(/([?&])sslmode=require(?=&|$)/i, '$1sslmode=verify-full');
     this.pool = new Pool({
-      connectionString: databaseUrl,
+      connectionString: normalizedUrl,
       max: 20,
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 8_000,

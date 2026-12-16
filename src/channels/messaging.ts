@@ -85,6 +85,36 @@ export function markdownToTelegramHtml(text: string): string {
     .replace(/(^|[\s(])\*([^*\n]+)\*(?=$|[\s).,!?:;])/gm, '$1<i>$2</i>');
 }
 
+function resolveMediaMimeType(
+  headerMime: string | null | undefined,
+  filePathOrName: string | undefined,
+  fallbackMime: string
+): string {
+  const cleanHeader = (headerMime ?? '').split(';')[0].trim().toLowerCase();
+  if (
+    cleanHeader &&
+    cleanHeader !== 'application/octet-stream' &&
+    cleanHeader !== 'binary/octet-stream'
+  ) {
+    return cleanHeader;
+  }
+  const lowerPath = (filePathOrName ?? '').toLowerCase();
+  if (lowerPath.endsWith('.jpg') || lowerPath.endsWith('.jpeg')) return 'image/jpeg';
+  if (lowerPath.endsWith('.png')) return 'image/png';
+  if (lowerPath.endsWith('.webp')) return 'image/webp';
+  if (lowerPath.endsWith('.gif')) return 'image/gif';
+  if (lowerPath.endsWith('.pdf')) return 'application/pdf';
+  if (lowerPath.endsWith('.ogg') || lowerPath.endsWith('.oga') || lowerPath.endsWith('.opus')) {
+    return 'audio/ogg';
+  }
+  if (lowerPath.endsWith('.mp3')) return 'audio/mpeg';
+  if (lowerPath.endsWith('.wav')) return 'audio/wav';
+  if (lowerPath.endsWith('.m4a')) return 'audio/mp4';
+  return fallbackMime && fallbackMime !== 'application/octet-stream'
+    ? fallbackMime
+    : 'image/jpeg';
+}
+
 export class TelegramClient {
   constructor(private token = config.TELEGRAM_BOT_TOKEN) {}
 
@@ -186,12 +216,17 @@ export class TelegramClient {
     const fileRes = await fetch(`https://api.telegram.org/file/bot${this.token}/${filePath}`);
     if (!fileRes.ok) return null;
     const buf = Buffer.from(await fileRes.arrayBuffer());
-    const mimeType = fileRes.headers.get('content-type') || fallbackMimeType;
+    const resolvedName = filename ?? filePath.split('/').pop();
+    const mimeType = resolveMediaMimeType(
+      fileRes.headers.get('content-type'),
+      filePath || resolvedName,
+      fallbackMimeType
+    );
     return {
       kind: inferAttachmentKind(mimeType),
       mimeType,
       dataBase64: buf.toString('base64'),
-      filename: filename ?? filePath.split('/').pop(),
+      filename: resolvedName,
     };
   }
 }
