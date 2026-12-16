@@ -119,6 +119,34 @@ function resolveMediaMimeType(
     : 'image/jpeg';
 }
 
+async function telegramFetchWithRetry(
+  url: string,
+  init?: RequestInit,
+  maxRetries = 2
+): Promise<Response> {
+  let lastErr: unknown;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      const res = await fetch(url, {
+        ...init,
+        signal: init?.signal ?? AbortSignal.timeout(12_000),
+      });
+      if (res.status >= 500 && attempt < maxRetries) {
+        await new Promise((r) => setTimeout(r, 350 * (attempt + 1)));
+        continue;
+      }
+      return res;
+    } catch (err) {
+      lastErr = err;
+      if (attempt < maxRetries) {
+        await new Promise((r) => setTimeout(r, 350 * (attempt + 1)));
+        continue;
+      }
+    }
+  }
+  throw lastErr;
+}
+
 export class TelegramClient {
   constructor(private token = config.TELEGRAM_BOT_TOKEN) {}
 
@@ -130,7 +158,7 @@ export class TelegramClient {
     if (!this.isConfigured()) return false;
     const url = `https://api.telegram.org/bot${this.token}/sendMessage`;
     const html = markdownToTelegramHtml(text).slice(0, 4096);
-    const res = await fetch(url, {
+    const res = await telegramFetchWithRetry(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -141,7 +169,7 @@ export class TelegramClient {
     });
     if (!res.ok) {
       // Fallback to plain text if Telegram rejects HTML entities
-      const fallback = await fetch(url, {
+      const fallback = await telegramFetchWithRetry(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -161,7 +189,7 @@ export class TelegramClient {
     if (!this.isConfigured()) return false;
     const url = `https://api.telegram.org/bot${this.token}/sendMessage`;
     const html = markdownToTelegramHtml(text).slice(0, 4096);
-    const res = await fetch(url, {
+    const res = await telegramFetchWithRetry(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -172,7 +200,7 @@ export class TelegramClient {
       }),
     });
     if (!res.ok) {
-      const fallback = await fetch(url, {
+      const fallback = await telegramFetchWithRetry(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -192,7 +220,7 @@ export class TelegramClient {
   async answerCallbackQuery(callbackQueryId: string, text: string): Promise<boolean> {
     if (!this.isConfigured() || !callbackQueryId) return false;
     const url = `https://api.telegram.org/bot${this.token}/answerCallbackQuery`;
-    const res = await fetch(url, {
+    const res = await telegramFetchWithRetry(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -206,7 +234,7 @@ export class TelegramClient {
   async sendPhoto(chatId: string, photoUrl: string, caption?: string): Promise<boolean> {
     if (!this.isConfigured()) return false;
     const url = `https://api.telegram.org/bot${this.token}/sendPhoto`;
-    const res = await fetch(url, {
+    const res = await telegramFetchWithRetry(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -225,7 +253,7 @@ export class TelegramClient {
   async sendDocument(chatId: string, documentUrl: string, caption?: string): Promise<boolean> {
     if (!this.isConfigured()) return false;
     const url = `https://api.telegram.org/bot${this.token}/sendDocument`;
-    const res = await fetch(url, {
+    const res = await telegramFetchWithRetry(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -244,7 +272,7 @@ export class TelegramClient {
   async sendAudio(chatId: string, audioUrl: string, caption?: string): Promise<boolean> {
     if (!this.isConfigured()) return false;
     const url = `https://api.telegram.org/bot${this.token}/sendAudio`;
-    const res = await fetch(url, {
+    const res = await telegramFetchWithRetry(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -266,7 +294,7 @@ export class TelegramClient {
     filename?: string
   ): Promise<MediaAttachment | null> {
     if (!this.isConfigured()) return null;
-    const metaRes = await fetch(
+    const metaRes = await telegramFetchWithRetry(
       `https://api.telegram.org/bot${this.token}/getFile?file_id=${encodeURIComponent(fileId)}`
     );
     if (!metaRes.ok) return null;
@@ -274,7 +302,9 @@ export class TelegramClient {
     const filePath = meta.result?.file_path;
     if (!meta.ok || !filePath) return null;
 
-    const fileRes = await fetch(`https://api.telegram.org/file/bot${this.token}/${filePath}`);
+    const fileRes = await telegramFetchWithRetry(
+      `https://api.telegram.org/file/bot${this.token}/${filePath}`
+    );
     if (!fileRes.ok) return null;
     const buf = Buffer.from(await fileRes.arrayBuffer());
     const resolvedName = filename ?? filePath.split('/').pop();
