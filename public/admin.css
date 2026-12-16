@@ -315,12 +315,117 @@ button:disabled {
   flex-wrap: wrap;
 }
 
-/* KPI Grid */
+/* Date Filter Bar */
+.date-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 10px 14px;
+}
+
+.range-pills {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.range-pill {
+  background: var(--surface-alt);
+  color: var(--ink-2);
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+}
+
+.range-pill.active {
+  background: var(--emerald);
+  color: #fff;
+}
+
+.custom-date-inputs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.custom-date-inputs input[type="date"] {
+  width: auto;
+  padding: 5px 10px;
+  font-size: 0.78rem;
+}
+
+.custom-date-inputs span {
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+/* KPI Grid (3x2 Symmetrical on Desktop) */
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
   margin-bottom: 20px;
+}
+
+@media (max-width: 1040px) {
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.plan-select {
+  width: auto;
+  padding: 5px 8px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  border-radius: 8px;
+}
+
+.flag-row {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.flag-chip {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: var(--surface-alt);
+  color: var(--ink-muted);
+  border: 1px solid var(--border);
+}
+
+.flag-chip.on-vip {
+  background: var(--gold-soft);
+  color: var(--gold);
+  border-color: rgba(180, 83, 9, 0.35);
+}
+
+.flag-chip.on-beta {
+  background: var(--emerald-soft);
+  color: var(--emerald);
+  border-color: rgba(21, 128, 61, 0.35);
+}
+
+.flag-chip.on-flagged {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-color: rgba(220, 38, 38, 0.35);
 }
 
 .kpi-card {

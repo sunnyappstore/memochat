@@ -8,7 +8,11 @@ const state = {
   user: null,
   filter: 'all',
   search: '',
+  range: 'today',
+  fromDate: '',
+  toDate: '',
   section: 'overview',
+  lastUsers: [],
 };
 
 function showToast(msg, isError = false) {
@@ -34,6 +38,16 @@ function formatBytes(bytes) {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+function buildRangeQuery(extra = {}) {
+  const params = new URLSearchParams({
+    range: state.range,
+    ...(state.range === 'custom' && state.fromDate ? { from: state.fromDate } : {}),
+    ...(state.range === 'custom' && state.toDate ? { to: state.toDate } : {}),
+    ...extra,
+  });
+  return params.toString();
 }
 
 async function api(path, opts = {}) {
@@ -89,7 +103,7 @@ function switchSection(sec) {
 
   const meta = {
     overview: ['Overview & System Health', 'Real-time metrics across Web, Mobile App & Telegram'],
-    users: ['Users & Subscriptions', 'Search accounts, grant Pro plans, and manage access'],
+    users: ['Users & Subscriptions', 'Filter by date/flags, switch Pro plans, suspend or export CSV'],
     broadcast: ['Telegram Broadcast Center', 'Reach connected users directly on Telegram'],
   };
   $('sectionTitle').textContent = meta[sec][0];
@@ -97,19 +111,23 @@ function switchSection(sec) {
 }
 
 async function loadOverview() {
-  const data = await api('/api/admin/overview');
+  const data = await api(`/api/admin/overview?${buildRangeQuery()}`);
   const k = data.kpis;
+  const rangeLabel = data.range?.label || 'Today';
+
   $('kpiTotalUsers').textContent = k.totalUsers;
-  $('kpiNewToday').textContent = `+${k.newUsersToday} today`;
+  $('kpiNewToday').textContent = `+${k.newUsersInRange} (${rangeLabel}) · ${k.suspendedCount || 0} suspended`;
   $('kpiProUsers').textContent = k.proUsers;
   $('kpiProBreakdown').textContent = `${k.proMonthlyCount} monthly · ${k.proYearlyCount} yearly`;
   $('kpiMrr').textContent = `$${Number(k.estimatedMrrUsd || 0).toFixed(2)}`;
-  $('kpiTodayMsgs').textContent = k.todayMessages;
+  $('kpiMsgsLabel').textContent = `AI Messages (${rangeLabel})`;
+  $('kpiTodayMsgs').textContent = k.messagesInRange;
   $('kpiFreeQuota').textContent = `Free limit: ${data.limits.maxDailyMessages}/day`;
   $('kpiMemRem').textContent = `${k.totalMemories} / ${k.activeReminders}`;
   $('kpiTgCount').textContent = `${k.telegramLinkedCount} Telegram linked`;
   $('kpiVault').textContent = formatBytes(k.totalVaultBytes);
   $('kpiVaultFiles').textContent = `${k.totalVaultFiles} files stored`;
+  $('heavyUsersHeading').textContent = `Top Heavy AI Users (${rangeLabel})`;
 
   const h = data.systemHealth;
   $('uptimeBadge').textContent = `Uptime ${Math.floor(h.uptimeSeconds / 60)}m`;
@@ -141,67 +159,142 @@ async function loadOverview() {
           <strong>${escapeHtml(u.name)}</strong>
           <small>${escapeHtml(u.email)} · ${escapeHtml(u.plan.toUpperCase())}</small>
         </div>
-        <span class="pill ${u.todayMessages >= 15 ? 'pill-red' : 'pill-green'}">
-          ${u.todayMessages} msgs today
+        <span class="pill ${u.messagesInRange >= 15 ? 'pill-red' : 'pill-green'}">
+          ${u.messagesInRange} msgs
         </span>
       </div>`
         )
         .join('')
-    : '<p class="muted-text">No user activity yet today.</p>';
+    : '<p class="muted-text">No user activity in this period.</p>';
 }
 
 async function loadUsers() {
-  const params = new URLSearchParams({ q: state.search, filter: state.filter });
-  const data = await api(`/api/admin/users?${params.toString()}`);
+  const query = buildRangeQuery({ q: state.search, filter: state.filter });
+  const data = await api(`/api/admin/users?${query}`);
+  const users = data.users || [];
+  state.lastUsers = users;
   const tbody = $('usersTableBody');
 
-  if (!data.users || data.users.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--ink-muted);padding:24px;">No users match your filter.</td></tr>';
+  if (users.length === 0) {
+    tbody.innerHTML =
+      '<tr><td colspan="6" style="text-align:center;color:var(--ink-muted);padding:24px;">No users match your search & date filter.</td></tr>';
     return;
   }
 
-  tbody.innerHTML = data.users
+  tbody.innerHTML = users
     .map((u) => {
-      const isPro = u.plan !== 'free';
-      const planBadge = `<span class="pill ${isPro ? 'pill-green' : 'pill-gold'}">${escapeHtml(
-        u.plan.replace(/_/g, ' ').toUpperCase()
-      )}</span>`;
-      const msgQuota = u.dailyLimit > 0 ? `${u.todayMessages}/${u.dailyLimit}` : `${u.todayMessages} / ∞`;
+      const msgQuota =
+        u.dailyLimit > 0 ? `${u.todayMessages}/${u.dailyLimit} today` : `${u.todayMessages}/∞ today`;
+      const flags = u.adminFlags || [];
+      const flagChips = ['vip', 'beta', 'flagged']
+        .map((f) => {
+          const active = flags.includes(f);
+          return `<button class="flag-chip ${active ? `on-${f}` : ''}" data-toggle-flag="${escapeHtml(
+            u.id
+          )}" data-flag="${f}" type="button">${f.toUpperCase()}</button>`;
+        })
+        .join('');
+
       return `
-        <tr>
+        <tr style="${u.isSuspended ? 'opacity:0.65;' : ''}">
           <td class="user-cell">
-            <strong>${escapeHtml(u.name)} ${u.role === 'admin' ? '👑' : ''}</strong>
-            <small>${escapeHtml(u.email)}</small>
+            <strong>
+              ${escapeHtml(u.name)} ${u.role === 'admin' ? '👑' : ''}
+              ${u.isSuspended ? '<span class="pill pill-red">SUSPENDED</span>' : ''}
+              ${u.telegramLinked ? '<span class="pill pill-green">TG</span>' : ''}
+            </strong>
+            <small>${escapeHtml(u.email)} · ${new Date(u.createdAt).toLocaleDateString()}</small>
           </td>
-          <td>${planBadge}</td>
-          <td>${escapeHtml(msgQuota)}</td>
+          <td>
+            <select class="plan-select" data-plan-select="${escapeHtml(u.id)}">
+              <option value="free" ${u.plan === 'free' ? 'selected' : ''}>FREE</option>
+              <option value="pro_monthly" ${u.plan === 'pro_monthly' ? 'selected' : ''}>PRO MONTHLY</option>
+              <option value="pro_yearly" ${u.plan === 'pro_yearly' ? 'selected' : ''}>PRO YEARLY</option>
+            </select>
+          </td>
+          <td>
+            <strong>${escapeHtml(msgQuota)}</strong>
+            <div style="font-size:0.72rem;color:var(--ink-muted);">${u.rangeMessages} in period</div>
+          </td>
           <td>${u.memoriesCount} mem · ${formatBytes(u.vaultBytes)}</td>
-          <td>${u.telegramLinked ? '<span class="pill pill-green">Telegram</span>' : '<span class="pill pill-gold">App/Web</span>'}</td>
+          <td><div class="flag-row">${flagChips}</div></td>
           <td>
             <div class="action-row">
-              ${
-                isPro
-                  ? `<button class="btn-ghost btn-xs" data-plan-user="${escapeHtml(u.id)}" data-plan="free">Set Free</button>`
-                  : `<button class="btn-primary btn-xs" data-plan-user="${escapeHtml(u.id)}" data-plan="pro_monthly">Grant Pro</button>`
-              }
-              <button class="btn-danger-ghost btn-xs" data-delete-user="${escapeHtml(u.id)}" data-email="${escapeHtml(u.email)}">Delete</button>
+              <button
+                class="${u.isSuspended ? 'btn-primary' : 'btn-ghost'} btn-xs"
+                data-suspend-user="${escapeHtml(u.id)}"
+                data-next-suspended="${u.isSuspended ? 'false' : 'true'}"
+                type="button"
+              >${u.isSuspended ? 'Unsuspend' : 'Suspend'}</button>
+              <button
+                class="btn-danger-ghost btn-xs"
+                data-delete-user="${escapeHtml(u.id)}"
+                data-email="${escapeHtml(u.email)}"
+                type="button"
+              >Delete</button>
             </div>
           </td>
         </tr>`;
     })
     .join('');
 
-  tbody.querySelectorAll('[data-plan-user]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const userId = btn.dataset.planUser;
-      const plan = btn.dataset.plan;
-      btn.disabled = true;
+  // Plan selector change
+  tbody.querySelectorAll('[data-plan-select]').forEach((sel) => {
+    sel.addEventListener('change', async () => {
+      const userId = sel.dataset.planSelect;
+      const plan = sel.value;
+      sel.disabled = true;
       try {
         await api(`/api/admin/users/${userId}/plan`, {
           method: 'PATCH',
           body: JSON.stringify({ plan }),
         });
-        showToast(`Plan updated to ${plan.toUpperCase()}`);
+        showToast(`Plan updated to ${plan.replace(/_/g, ' ').toUpperCase()}`);
+        await refreshAll();
+      } catch (err) {
+        showToast(err.message, true);
+        sel.disabled = false;
+      }
+    });
+  });
+
+  // Flag chips toggle (VIP / Beta / Flagged)
+  tbody.querySelectorAll('[data-toggle-flag]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const userId = btn.dataset.toggleFlag;
+      const flag = btn.dataset.flag;
+      const user = state.lastUsers.find((u) => u.id === userId);
+      if (!user) return;
+      const current = new Set(user.adminFlags || []);
+      if (current.has(flag)) current.delete(flag);
+      else current.add(flag);
+      btn.disabled = true;
+      try {
+        await api(`/api/admin/users/${userId}/flags`, {
+          method: 'PATCH',
+          body: JSON.stringify({ adminFlags: Array.from(current) }),
+        });
+        showToast(`Updated ${flag.toUpperCase()} flag`);
+        await loadUsers();
+      } catch (err) {
+        showToast(err.message, true);
+        btn.disabled = false;
+      }
+    });
+  });
+
+  // Suspend / Unsuspend
+  tbody.querySelectorAll('[data-suspend-user]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const userId = btn.dataset.suspendUser;
+      const nextSuspended = btn.dataset.nextSuspended === 'true';
+      btn.disabled = true;
+      try {
+        await api(`/api/admin/users/${userId}/flags`, {
+          method: 'PATCH',
+          body: JSON.stringify({ isSuspended: nextSuspended }),
+        });
+        showToast(nextSuspended ? 'User suspended' : 'User restored');
         await refreshAll();
       } catch (err) {
         showToast(err.message, true);
@@ -210,6 +303,7 @@ async function loadUsers() {
     });
   });
 
+  // Delete user
   tbody.querySelectorAll('[data-delete-user]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const userId = btn.dataset.deleteUser;
@@ -226,6 +320,39 @@ async function loadUsers() {
       }
     });
   });
+}
+
+function exportUsersCsv() {
+  if (!state.lastUsers.length) {
+    showToast('No users to export', true);
+    return;
+  }
+  const headers = ['ID', 'Name', 'Email', 'Plan', 'Suspended', 'Flags', 'TodayMsgs', 'RangeMsgs', 'Memories', 'VaultBytes', 'Telegram', 'CreatedAt'];
+  const rows = state.lastUsers.map((u) => [
+    u.id,
+    u.name,
+    u.email,
+    u.plan,
+    u.isSuspended ? 'yes' : 'no',
+    (u.adminFlags || []).join('|'),
+    u.todayMessages,
+    u.rangeMessages,
+    u.memoriesCount,
+    u.vaultBytes,
+    u.telegramLinked ? 'yes' : 'no',
+    u.createdAt,
+  ]);
+  const csv = [headers, ...rows]
+    .map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
+    .join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `memokernel-users-${state.range}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast(`Exported ${state.lastUsers.length} users to CSV`);
 }
 
 async function refreshAll() {
@@ -304,6 +431,30 @@ $('themeToggleBtn').addEventListener('click', () => {
 });
 
 $('refreshAllBtn').addEventListener('click', () => refreshAll());
+$('exportCsvBtn').addEventListener('click', () => exportUsersCsv());
+
+// Global Date Range Pills
+document.querySelectorAll('.range-pill').forEach((pill) => {
+  pill.addEventListener('click', () => {
+    state.range = pill.dataset.range;
+    document.querySelectorAll('.range-pill').forEach((p) => p.classList.toggle('active', p === pill));
+    const isCustom = state.range === 'custom';
+    $('customDateInputs').classList.toggle('hidden', !isCustom);
+    if (!isCustom) {
+      refreshAll();
+    }
+  });
+});
+
+$('applyCustomDateBtn').addEventListener('click', () => {
+  state.fromDate = $('dateFrom').value;
+  state.toDate = $('dateTo').value;
+  if (!state.fromDate || !state.toDate) {
+    showToast('Select both From and To dates', true);
+    return;
+  }
+  refreshAll();
+});
 
 $('triggerRemindersBtn').addEventListener('click', async () => {
   const btn = $('triggerRemindersBtn');

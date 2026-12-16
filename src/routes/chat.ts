@@ -108,6 +108,12 @@ export function createChatRouter(deps: {
     let message = parsed.data.message.trim();
     const user = await store.getUser(userId);
     if (!user) return res.status(404).json({ error: 'Authenticated user not found' });
+    if (user.isSuspended) {
+      return res.status(403).json({
+        error: 'Your account has been suspended. Please contact support.',
+        code: 'ACCOUNT_SUSPENDED',
+      });
+    }
 
     const userTz = resolveTimezone(timezone, user.timezone);
     if (isValidTimezone(timezone) && timezone.trim() !== user.timezone) {

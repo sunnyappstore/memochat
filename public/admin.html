@@ -77,6 +77,24 @@
           </div>
         </header>
 
+        <!-- Global Date Range Filter Bar -->
+        <div class="date-filter-bar">
+          <div class="range-pills">
+            <button class="range-pill active" data-range="today" type="button">Today</button>
+            <button class="range-pill" data-range="weekly" type="button">Weekly</button>
+            <button class="range-pill" data-range="monthly" type="button">Monthly</button>
+            <button class="range-pill" data-range="yearly" type="button">Yearly</button>
+            <button class="range-pill" data-range="all" type="button">All Time</button>
+            <button class="range-pill" data-range="custom" type="button">Custom Date</button>
+          </div>
+          <div id="customDateInputs" class="custom-date-inputs hidden">
+            <input id="dateFrom" type="date" aria-label="From date" />
+            <span>to</span>
+            <input id="dateTo" type="date" aria-label="To date" />
+            <button id="applyCustomDateBtn" class="btn-primary btn-xs" type="button">Apply</button>
+          </div>
+        </div>
+
         <!-- SECTION 1: Overview & Health -->
         <section id="secOverview" class="sec-panel">
           <div class="kpi-grid">
@@ -96,7 +114,7 @@
               <small class="kpi-sub">RevenueCat Mobile Plans</small>
             </div>
             <div class="kpi-card">
-              <span class="kpi-label">Today's AI Messages</span>
+              <span id="kpiMsgsLabel" class="kpi-label">AI Messages (Today)</span>
               <strong id="kpiTodayMsgs" class="kpi-val">—</strong>
               <small id="kpiFreeQuota" class="kpi-sub">Free limit: 15/day</small>
             </div>
@@ -123,7 +141,7 @@
 
             <div class="panel-card">
               <div class="panel-head">
-                <h3>Top Heavy AI Users (Today)</h3>
+                <h3 id="heavyUsersHeading">Top Heavy AI Users</h3>
                 <span class="pill pill-gold">Cost Watch</span>
               </div>
               <div id="heavyUsersList" class="heavy-list"></div>
@@ -141,7 +159,12 @@
                 <button class="filter-pill" data-filter="pro" type="button">Pro</button>
                 <button class="filter-pill" data-filter="free" type="button">Free</button>
                 <button class="filter-pill" data-filter="telegram" type="button">Telegram</button>
+                <button class="filter-pill" data-filter="vip" type="button">VIP</button>
+                <button class="filter-pill" data-filter="beta" type="button">Beta</button>
+                <button class="filter-pill" data-filter="flagged" type="button">Flagged</button>
+                <button class="filter-pill" data-filter="suspended" type="button">Suspended</button>
               </div>
+              <button id="exportCsvBtn" class="btn-outline btn-sm" type="button">📥 Export CSV</button>
             </div>
 
             <div class="table-wrap">
@@ -150,9 +173,9 @@
                   <tr>
                     <th>User</th>
                     <th>Plan</th>
-                    <th>AI Today</th>
+                    <th>AI Usage</th>
                     <th>Memories / Vault</th>
-                    <th>Channels</th>
+                    <th>Flags</th>
                     <th>Actions</th>
                   </tr>
                 </thead>

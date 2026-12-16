@@ -74,8 +74,14 @@ export class PostgresPgVectorStore implements IMemoryStore {
   }
 
   async init(): Promise<void> {
-    // Production init verifies DB connectivity without seeding any demo users.
+    // Production init verifies DB connectivity & idempotently ensures admin flag columns exist.
     await this.pool.query('SELECT 1');
+    await this.pool.query(
+      `ALTER TABLE users ADD COLUMN IF NOT EXISTS is_suspended BOOLEAN NOT NULL DEFAULT FALSE`
+    );
+    await this.pool.query(
+      `ALTER TABLE users ADD COLUMN IF NOT EXISTS admin_flags TEXT[] NOT NULL DEFAULT '{}'`
+    );
   }
 
   async createUser(input: CreateUserInput): Promise<UserProfile> {
@@ -111,7 +117,7 @@ export class PostgresPgVectorStore implements IMemoryStore {
 
   async listUsers(): Promise<UserProfile[]> {
     const { rows } = await this.pool.query(
-      'SELECT id, email, name, role, avatar_color, bio, timezone, created_at FROM users ORDER BY created_at DESC'
+      'SELECT id, email, name, role, avatar_color, bio, timezone, is_suspended, admin_flags, created_at FROM users ORDER BY created_at DESC'
     );
     return rows.map((r) => ({
       id: r.id,
@@ -121,13 +127,15 @@ export class PostgresPgVectorStore implements IMemoryStore {
       avatarColor: r.avatar_color,
       bio: r.bio ?? '',
       timezone: r.timezone || 'UTC',
+      isSuspended: Boolean(r.is_suspended),
+      adminFlags: Array.isArray(r.admin_flags) ? r.admin_flags : [],
       createdAt: new Date(r.created_at).toISOString(),
     }));
   }
 
   async getUser(userId: string): Promise<UserProfile | null> {
     const { rows } = await this.pool.query(
-      'SELECT id, email, name, role, avatar_color, bio, timezone, created_at FROM users WHERE id = $1',
+      'SELECT id, email, name, role, avatar_color, bio, timezone, is_suspended, admin_flags, created_at FROM users WHERE id = $1',
       [userId]
     );
     const r = rows[0];
@@ -140,13 +148,15 @@ export class PostgresPgVectorStore implements IMemoryStore {
       avatarColor: r.avatar_color,
       bio: r.bio ?? '',
       timezone: r.timezone || 'UTC',
+      isSuspended: Boolean(r.is_suspended),
+      adminFlags: Array.isArray(r.admin_flags) ? r.admin_flags : [],
       createdAt: new Date(r.created_at).toISOString(),
     };
   }
 
   async getUserByEmail(email: string): Promise<UserRecord | null> {
     const { rows } = await this.pool.query(
-      'SELECT id, email, password_hash, name, role, avatar_color, bio, timezone, created_at FROM users WHERE LOWER(email) = LOWER($1)',
+      'SELECT id, email, password_hash, name, role, avatar_color, bio, timezone, is_suspended, admin_flags, created_at FROM users WHERE LOWER(email) = LOWER($1)',
       [email.trim()]
     );
     const r = rows[0];
@@ -160,6 +170,8 @@ export class PostgresPgVectorStore implements IMemoryStore {
       avatarColor: r.avatar_color,
       bio: r.bio ?? '',
       timezone: r.timezone || 'UTC',
+      isSuspended: Boolean(r.is_suspended),
+      adminFlags: Array.isArray(r.admin_flags) ? r.admin_flags : [],
       createdAt: new Date(r.created_at).toISOString(),
     };
   }
@@ -183,6 +195,24 @@ export class PostgresPgVectorStore implements IMemoryStore {
     await this.pool.query(
       'UPDATE users SET name = $1, bio = $2, updated_at = NOW() WHERE id = $3',
       [nextName, nextBio, userId]
+    );
+    return this.getUser(userId);
+  }
+
+  async updateUserAdminFlags(
+    userId: string,
+    updates: { isSuspended?: boolean; adminFlags?: string[] }
+  ): Promise<UserProfile | null> {
+    const existing = await this.getUser(userId);
+    if (!existing) return null;
+    const nextSuspended = updates.isSuspended ?? existing.isSuspended ?? false;
+    const nextFlags =
+      updates.adminFlags !== undefined
+        ? [...new Set(updates.adminFlags.map((f) => f.trim().toLowerCase()).filter(Boolean))]
+        : existing.adminFlags ?? [];
+    await this.pool.query(
+      'UPDATE users SET is_suspended = $1, admin_flags = $2, updated_at = NOW() WHERE id = $3',
+      [nextSuspended, nextFlags, userId]
     );
     return this.getUser(userId);
   }
@@ -335,6 +365,16 @@ export class PostgresPgVectorStore implements IMemoryStore {
        FROM messages
        WHERE user_id = $1 AND role = 'user' AND created_at >= $2`,
       [userId, sinceIso]
+    );
+    return Number(rows[0]?.cnt ?? 0);
+  }
+
+  async countUserMessagesInRange(userId: string, fromIso: string, toIso: string): Promise<number> {
+    const { rows } = await this.pool.query(
+      `SELECT COUNT(*)::int AS cnt
+       FROM messages
+       WHERE user_id = $1 AND role = 'user' AND created_at >= $2 AND created_at <= $3`,
+      [userId, fromIso, toIso]
     );
     return Number(rows[0]?.cnt ?? 0);
   }

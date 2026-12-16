@@ -101,6 +101,12 @@ export function createAuthRouter(deps: {
     if (!valid) {
       return res.status(401).json({ error: 'Invalid email or password', code: 'INVALID_CREDENTIALS' });
     }
+    if (userRecord.isSuspended) {
+      return res.status(403).json({
+        error: 'This account has been suspended. Please contact support.',
+        code: 'ACCOUNT_SUSPENDED',
+      });
+    }
 
     if (isValidTimezone(timezone) && timezone.trim() !== userRecord.timezone) {
       await store.updateUserTimezone(userRecord.id, timezone.trim());

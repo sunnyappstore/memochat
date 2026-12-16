@@ -121,6 +121,8 @@ export interface UserProfile {
   avatarColor: string;
   bio: string;
   timezone?: string;
+  isSuspended?: boolean;
+  adminFlags?: string[];
   createdAt: string;
 }
 

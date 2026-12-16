@@ -131,6 +131,10 @@ export interface IMemoryStore {
     userId: string,
     updates: { name?: string; bio?: string }
   ): Promise<UserProfile | null>;
+  updateUserAdminFlags(
+    userId: string,
+    updates: { isSuspended?: boolean; adminFlags?: string[] }
+  ): Promise<UserProfile | null>;
   purgeUserData(userId: string): Promise<boolean>;
   mergeUserData(sourceUserId: string, targetUserId: string): Promise<void>;
 
@@ -148,6 +152,7 @@ export interface IMemoryStore {
   addMessage(msg: Omit<ChatMessage, 'id' | 'createdAt'>): Promise<ChatMessage>;
   getMessages(conversationId: string, userId: string, limit?: number): Promise<ChatMessage[]>;
   countUserMessagesSince(userId: string, sinceIso: string): Promise<number>;
+  countUserMessagesInRange(userId: string, fromIso: string, toIso: string): Promise<number>;
 
   // Memories (Strict per-user isolation on every query)
   listMemories(userId: string, includeInactive?: boolean): Promise<UserMemory[]>;

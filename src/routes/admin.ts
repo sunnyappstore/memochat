@@ -14,10 +14,75 @@ const UpdatePlanSchema = z.object({
   plan: z.enum(['free', 'pro_monthly', 'pro_yearly']),
 });
 
+const UpdateFlagsSchema = z.object({
+  isSuspended: z.boolean().optional(),
+  adminFlags: z.array(z.string().trim().min(1).max(24)).max(8).optional(),
+});
+
 const BroadcastSchema = z.object({
   target: z.enum(['all', 'free', 'pro']).default('all'),
   message: z.string().trim().min(3).max(2000),
 });
+
+interface ResolvedRange {
+  key: string;
+  label: string;
+  fromIso: string | null;
+  toIso: string;
+}
+
+function resolveDateRange(rawRange?: unknown, rawFrom?: unknown, rawTo?: unknown): ResolvedRange {
+  const key = String(rawRange ?? 'today').trim().toLowerCase();
+  const now = new Date();
+  const toEndOfToday = new Date(now);
+  toEndOfToday.setUTCHours(23, 59, 59, 999);
+
+  if (key === 'all') {
+    return { key: 'all', label: 'All Time', fromIso: null, toIso: toEndOfToday.toISOString() };
+  }
+
+  if (key === 'weekly') {
+    const start = new Date(now.getTime() - 6 * 24 * 60 * 60 * 1000);
+    start.setUTCHours(0, 0, 0, 0);
+    return { key: 'weekly', label: 'Last 7 Days', fromIso: start.toISOString(), toIso: toEndOfToday.toISOString() };
+  }
+
+  if (key === 'monthly') {
+    const start = new Date(now.getTime() - 29 * 24 * 60 * 60 * 1000);
+    start.setUTCHours(0, 0, 0, 0);
+    return { key: 'monthly', label: 'Last 30 Days', fromIso: start.toISOString(), toIso: toEndOfToday.toISOString() };
+  }
+
+  if (key === 'yearly') {
+    const start = new Date(now.getTime() - 364 * 24 * 60 * 60 * 1000);
+    start.setUTCHours(0, 0, 0, 0);
+    return { key: 'yearly', label: 'Last 365 Days', fromIso: start.toISOString(), toIso: toEndOfToday.toISOString() };
+  }
+
+  if (key === 'custom') {
+    const fromStr = String(rawFrom ?? '').trim();
+    const toStr = String(rawTo ?? '').trim();
+    const parsedFrom = fromStr ? new Date(`${fromStr}T00:00:00.000Z`) : null;
+    const parsedTo = toStr ? new Date(`${toStr}T23:59:59.999Z`) : toEndOfToday;
+    const validFrom = parsedFrom && !Number.isNaN(parsedFrom.getTime()) ? parsedFrom.toISOString() : null;
+    const validTo = !Number.isNaN(parsedTo.getTime()) ? parsedTo.toISOString() : toEndOfToday.toISOString();
+    return {
+      key: 'custom',
+      label: fromStr && toStr ? `${fromStr} → ${toStr}` : 'Custom Range',
+      fromIso: validFrom,
+      toIso: validTo,
+    };
+  }
+
+  const startOfUtcDay = new Date(now);
+  startOfUtcDay.setUTCHours(0, 0, 0, 0);
+  return {
+    key: 'today',
+    label: 'Today',
+    fromIso: startOfUtcDay.toISOString(),
+    toIso: toEndOfToday.toISOString(),
+  };
+}
 
 export function createAdminRouter(deps: {
   store: IMemoryStore;
@@ -33,17 +98,19 @@ export function createAdminRouter(deps: {
   // All /api/admin/* endpoints strictly require Bearer JWT + Admin role/email
   api.use('/admin', requireAuth, requireAdmin);
 
-  api.get('/admin/overview', async (_req, res) => {
+  api.get('/admin/overview', async (req, res) => {
+    const range = resolveDateRange(req.query.range, req.query.from, req.query.to);
     const users = await store.listUsers();
-    const startOfUtcDay = new Date();
-    startOfUtcDay.setUTCHours(0, 0, 0, 0);
-    const dayIso = startOfUtcDay.toISOString();
+    const fromMs = range.fromIso ? Date.parse(range.fromIso) : 0;
+    const toMs = Date.parse(range.toIso);
+    const msgFromIso = range.fromIso ?? '1970-01-01T00:00:00.000Z';
 
-    let newUsersToday = 0;
+    let newUsersInRange = 0;
     let proMonthlyCount = 0;
     let proYearlyCount = 0;
+    let suspendedCount = 0;
     let telegramLinkedCount = 0;
-    let todayMessages = 0;
+    let messagesInRange = 0;
     let totalMemories = 0;
     let activeReminders = 0;
     let totalVaultFiles = 0;
@@ -54,18 +121,21 @@ export function createAdminRouter(deps: {
       name: string;
       email: string;
       plan: SubscriptionPlan;
-      todayMessages: number;
+      messagesInRange: number;
       memories: number;
       vaultBytes: number;
     }> = [];
 
     for (const u of users) {
-      if (Date.parse(u.createdAt) >= startOfUtcDay.getTime()) {
-        newUsersToday++;
+      const createdMs = Date.parse(u.createdAt);
+      if (createdMs >= fromMs && createdMs <= toMs) {
+        newUsersInRange++;
       }
+      if (u.isSuspended) suspendedCount++;
+
       const [sub, msgCount, mems, rems, files, links] = await Promise.all([
         store.getSubscription(u.id),
-        store.countUserMessagesSince(u.id, dayIso),
+        store.countUserMessagesInRange(u.id, msgFromIso, range.toIso),
         store.listMemories(u.id, false),
         store.listReminders(u.id, false),
         store.listStoredFiles(u.id),
@@ -79,7 +149,7 @@ export function createAdminRouter(deps: {
       if (links.some((l) => l.platform === 'telegram')) telegramLinkedCount++;
 
       const userVaultBytes = files.reduce((acc, f) => acc + (f.sizeBytes || 0), 0);
-      todayMessages += msgCount;
+      messagesInRange += msgCount;
       totalMemories += mems.length;
       activeReminders += rems.length;
       totalVaultFiles += files.length;
@@ -90,7 +160,7 @@ export function createAdminRouter(deps: {
         name: u.name,
         email: u.email,
         plan: effectivePlan,
-        todayMessages: msgCount,
+        messagesInRange: msgCount,
         memories: mems.length,
         vaultBytes: userVaultBytes,
       });
@@ -106,22 +176,24 @@ export function createAdminRouter(deps: {
     );
 
     const topHeavyUsers = [...usageRows]
-      .sort((a, b) => b.todayMessages - a.todayMessages || b.memories - a.memories)
+      .sort((a, b) => b.messagesInRange - a.messagesInRange || b.memories - a.memories)
       .slice(0, 6);
 
     const cacheStats = cache.getStats();
 
     return res.json({
+      range,
       kpis: {
         totalUsers: users.length,
-        newUsersToday,
+        newUsersInRange,
         proUsers,
         freeUsers,
+        suspendedCount,
         proMonthlyCount,
         proYearlyCount,
         estimatedMrrUsd,
         telegramLinkedCount,
-        todayMessages,
+        messagesInRange,
         totalMemories,
         activeReminders,
         totalVaultFiles,
@@ -144,17 +216,23 @@ export function createAdminRouter(deps: {
   api.get('/admin/users', async (req, res) => {
     const q = String(req.query.q ?? '').trim().toLowerCase();
     const filter = String(req.query.filter ?? 'all').trim().toLowerCase();
-    const users = await store.listUsers();
+    const range = resolveDateRange(req.query.range ?? 'all', req.query.from, req.query.to);
+    const fromMs = range.fromIso ? Date.parse(range.fromIso) : 0;
+    const toMs = Date.parse(range.toIso);
+    const msgFromIso = range.fromIso ?? '1970-01-01T00:00:00.000Z';
 
     const startOfUtcDay = new Date();
     startOfUtcDay.setUTCHours(0, 0, 0, 0);
     const dayIso = startOfUtcDay.toISOString();
 
+    const users = await store.listUsers();
+
     const enriched = await Promise.all(
       users.map(async (u) => {
-        const [sub, todayMessages, mems, rems, files, links] = await Promise.all([
+        const [sub, todayMessages, rangeMessages, mems, rems, files, links] = await Promise.all([
           store.getSubscription(u.id),
           store.countUserMessagesSince(u.id, dayIso),
+          store.countUserMessagesInRange(u.id, msgFromIso, range.toIso),
           store.listMemories(u.id, false),
           store.listReminders(u.id, false),
           store.listStoredFiles(u.id),
@@ -168,11 +246,14 @@ export function createAdminRouter(deps: {
           email: u.email,
           role: u.role,
           timezone: u.timezone,
+          isSuspended: Boolean(u.isSuspended),
+          adminFlags: u.adminFlags ?? [],
           createdAt: u.createdAt,
           plan,
           planStatus: sub?.status ?? 'active',
           provider: sub?.provider ?? 'none',
           todayMessages,
+          rangeMessages,
           dailyLimit: plan === 'free' ? BILLING_PLANS.free.limits.maxDailyMessages : -1,
           memoriesCount: mems.length,
           remindersCount: rems.length,
@@ -184,18 +265,26 @@ export function createAdminRouter(deps: {
     );
 
     const filtered = enriched.filter((u) => {
+      if (range.fromIso) {
+        const createdMs = Date.parse(u.createdAt);
+        if (createdMs < fromMs || createdMs > toMs) return false;
+      }
       if (q && !u.name.toLowerCase().includes(q) && !u.email.toLowerCase().includes(q) && !u.id.toLowerCase().includes(q)) {
         return false;
       }
       if (filter === 'pro') return u.plan !== 'free';
       if (filter === 'free') return u.plan === 'free';
       if (filter === 'telegram') return u.telegramLinked;
+      if (filter === 'suspended') return u.isSuspended;
+      if (filter === 'vip' || filter === 'beta' || filter === 'flagged') {
+        return u.adminFlags.includes(filter);
+      }
       return true;
     });
 
     filtered.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 
-    return res.json({ users: filtered, total: filtered.length });
+    return res.json({ users: filtered, total: filtered.length, range });
   });
 
   api.patch('/admin/users/:userId/plan', async (req, res) => {
@@ -217,6 +306,23 @@ export function createAdminRouter(deps: {
     );
     await cache.invalidateUser(targetUser.id);
     return res.json({ updated: true, subscription });
+  });
+
+  api.patch('/admin/users/:userId/flags', async (req, res) => {
+    const parsed = UpdateFlagsSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Invalid flags payload', details: parsed.error.flatten() });
+    }
+    const targetUserId = req.params.userId;
+    if (parsed.data.isSuspended === true && targetUserId === req.authUser!.sub) {
+      return res.status(400).json({ error: 'Admin cannot suspend their own active account.' });
+    }
+    const updated = await store.updateUserAdminFlags(targetUserId, parsed.data);
+    if (!updated) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    await cache.invalidateUser(targetUserId);
+    return res.json({ updated: true, user: updated });
   });
 
   api.delete('/admin/users/:userId', async (req, res) => {
@@ -248,6 +354,7 @@ export function createAdminRouter(deps: {
     let matched = 0;
 
     for (const u of users) {
+      if (u.isSuspended) continue;
       const [sub, links] = await Promise.all([
         store.getSubscription(u.id),
         store.listChannelLinks(u.id),

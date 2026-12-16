@@ -181,6 +181,23 @@ export class LocalJsonVectorStore implements IMemoryStore {
     return profile;
   }
 
+  async updateUserAdminFlags(
+    userId: string,
+    updates: { isSuspended?: boolean; adminFlags?: string[] }
+  ): Promise<UserProfile | null> {
+    const found = this.data.users.find((u) => u.id === userId);
+    if (!found) return null;
+    if (updates.isSuspended !== undefined) {
+      found.isSuspended = updates.isSuspended;
+    }
+    if (updates.adminFlags !== undefined) {
+      found.adminFlags = [...new Set(updates.adminFlags.map((f) => f.trim().toLowerCase()).filter(Boolean))];
+    }
+    await this.persist();
+    const { passwordHash: _ph, ...profile } = found;
+    return profile;
+  }
+
   async purgeUserData(userId: string): Promise<boolean> {
     const exists = this.data.users.some((u) => u.id === userId);
     if (!exists) return false;
@@ -276,6 +293,16 @@ export class LocalJsonVectorStore implements IMemoryStore {
     return this.data.messages.filter(
       (m) => m.userId === userId && m.role === 'user' && Date.parse(m.createdAt) >= sinceMs
     ).length;
+  }
+
+  async countUserMessagesInRange(userId: string, fromIso: string, toIso: string): Promise<number> {
+    const fromMs = Date.parse(fromIso);
+    const toMs = Date.parse(toIso);
+    return this.data.messages.filter((m) => {
+      if (m.userId !== userId || m.role !== 'user') return false;
+      const t = Date.parse(m.createdAt);
+      return t >= fromMs && t <= toMs;
+    }).length;
   }
 
   async listMemories(userId: string, includeInactive = false): Promise<UserMemory[]> {

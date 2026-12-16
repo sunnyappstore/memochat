@@ -780,6 +780,13 @@ export class UnifiedChannelOrchestrator {
       return { userId: user.id, conversationId: conversation.id, replyText, delivered };
     }
 
+    // Block suspended accounts before invoking AI
+    if (user.isSuspended) {
+      const replyText = '🚫 Your MemoKernel account has been suspended. Please contact support.';
+      const delivered = await this.sendPlatformMessage(msg.platform, msg.externalId, replyText);
+      return { userId: user.id, conversationId: conversation.id, replyText, delivered };
+    }
+
     // Enforce daily AI message quota for Free plan before invoking Gemini/multimodal
     if (this.deps.billing) {
       const quota = await this.deps.billing.checkQuota(user.id, 'messages');
