@@ -161,6 +161,7 @@ export function createChatRouter(deps: {
     const recentHistory = await store.getMessages(conversation.id, userId, 12);
     const retrievalRes = await retrieval.retrieveWithContext(userId, message, { topK: 6 });
     const activeReminders = await store.listReminders(userId, false);
+    const storedFiles = await store.listStoredFiles(userId);
 
     const userMsg = await store.addMessage({
       conversationId: conversation.id,
@@ -174,6 +175,7 @@ export function createChatRouter(deps: {
       retrievedMemories: retrievalRes.memories,
       retrievedEntities: retrievalRes.entities,
       activeReminders,
+      storedFiles,
       recentHistory,
       rollingSummary: conversation.rollingSummary,
       currentUserMessage: message,

@@ -491,8 +491,45 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+function renderVaultFileEmbed(fileId) {
+  const file = (state.files || []).find((f) => f.id === fileId);
+  if (!file || !file.downloadUrl) {
+    return `<div class="chat-vault-missing">📎 Saved Vault File (open Vault tab to view)</div>`;
+  }
+  const safeUrl = escapeHtml(file.downloadUrl);
+  const safeName = escapeHtml(file.filename || 'Saved file');
+  if (file.kind === 'image') {
+    return `
+      <div class="chat-vault-embed">
+        <a href="${safeUrl}" target="_blank" rel="noreferrer" title="Open full image">
+          <img src="${safeUrl}" alt="${safeName}" class="chat-vault-img" loading="lazy" />
+        </a>
+        <div class="chat-vault-caption">
+          <span>🖼️ ${safeName}</span>
+          <a href="${safeUrl}" target="_blank" rel="noreferrer">Open ↗</a>
+        </div>
+      </div>`;
+  }
+  if (file.kind === 'audio') {
+    return `
+      <div class="chat-vault-embed">
+        <audio controls src="${safeUrl}" class="chat-vault-audio"></audio>
+        <div class="chat-vault-caption">
+          <span>🎵 ${safeName}</span>
+          <a href="${safeUrl}" target="_blank" rel="noreferrer">Download ↗</a>
+        </div>
+      </div>`;
+  }
+  return `
+    <a class="chat-vault-file" href="${safeUrl}" target="_blank" rel="noreferrer">
+      <span>📄 ${safeName}</span>
+      <span class="chat-vault-open">Open ↗</span>
+    </a>`;
+}
+
 function formatMarkdown(str) {
   return escapeHtml(str)
+    .replace(/\[\[VAULT_FILE:([a-zA-Z0-9_-]+)\]\]/g, (_m, id) => renderVaultFileEmbed(id))
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|\s)\*([^*]+)\*(?=\s|[.,!?:;]|$)/g, '$1<em>$2</em>');

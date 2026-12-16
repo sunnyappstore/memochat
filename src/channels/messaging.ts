@@ -8,7 +8,11 @@ import {
   mergeMessageWithAttachments,
 } from '../llm/multimodal.js';
 import { LLMRouter } from '../llm/router.js';
-import { buildChatMessages } from '../memory/promptBuilder.js';
+import {
+  buildChatMessages,
+  extractVaultFileIds,
+  stripVaultFileTags,
+} from '../memory/promptBuilder.js';
 import { MemoryRetrievalService } from '../memory/retrieval.js';
 import { AsyncMemoryWorker } from '../memory/worker.js';
 import { ReminderSchedulerService } from '../reminders/scheduler.js';
@@ -197,6 +201,63 @@ export class TelegramClient {
       }),
     });
     return res.ok;
+  }
+
+  async sendPhoto(chatId: string, photoUrl: string, caption?: string): Promise<boolean> {
+    if (!this.isConfigured()) return false;
+    const url = `https://api.telegram.org/bot${this.token}/sendPhoto`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        photo: photoUrl,
+        ...(caption ? { caption: caption.slice(0, 1024) } : {}),
+      }),
+    });
+    if (!res.ok) {
+      console.error('[TelegramClient] sendPhoto failed:', res.status, await res.text());
+      return false;
+    }
+    return true;
+  }
+
+  async sendDocument(chatId: string, documentUrl: string, caption?: string): Promise<boolean> {
+    if (!this.isConfigured()) return false;
+    const url = `https://api.telegram.org/bot${this.token}/sendDocument`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        document: documentUrl,
+        ...(caption ? { caption: caption.slice(0, 1024) } : {}),
+      }),
+    });
+    if (!res.ok) {
+      console.error('[TelegramClient] sendDocument failed:', res.status, await res.text());
+      return false;
+    }
+    return true;
+  }
+
+  async sendAudio(chatId: string, audioUrl: string, caption?: string): Promise<boolean> {
+    if (!this.isConfigured()) return false;
+    const url = `https://api.telegram.org/bot${this.token}/sendAudio`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        audio: audioUrl,
+        ...(caption ? { caption: caption.slice(0, 1024) } : {}),
+      }),
+    });
+    if (!res.ok) {
+      console.error('[TelegramClient] sendAudio failed:', res.status, await res.text());
+      return false;
+    }
+    return true;
   }
 
   async downloadFile(
@@ -608,6 +669,7 @@ export class UnifiedChannelOrchestrator {
     const recentHistory = await store.getMessages(conversation.id, user.id, 12);
     const retrievalRes = await retrieval.retrieveWithContext(user.id, enrichedText, { topK: 6 });
     const activeReminders = await store.listReminders(user.id, false);
+    const storedFiles = await store.listStoredFiles(user.id);
 
     await store.addMessage({
       conversationId: conversation.id,
@@ -622,6 +684,7 @@ export class UnifiedChannelOrchestrator {
       retrievedMemories: retrievalRes.memories,
       retrievedEntities: retrievalRes.entities,
       activeReminders,
+      storedFiles,
       recentHistory,
       rollingSummary: conversation.rollingSummary,
       currentUserMessage: enrichedText,
@@ -661,11 +724,41 @@ export class UnifiedChannelOrchestrator {
       worker.enqueue(extractionJob);
     }
 
-    const delivered = await this.sendPlatformMessage(msg.platform, msg.externalId, result.text);
+    const requestedFileIds = extractVaultFileIds(result.text);
+    const cleanReplyText = stripVaultFileTags(result.text);
+    const delivered = cleanReplyText
+      ? await this.sendPlatformMessage(msg.platform, msg.externalId, cleanReplyText)
+      : true;
+
+    // Deliver any requested Vault photos / PDFs / voice notes directly in Telegram
+    if (requestedFileIds.length > 0 && this.deps.vault) {
+      for (const fileId of requestedFileIds.slice(0, 3)) {
+        const file = storedFiles.find((f) => f.id === fileId);
+        if (!file) continue;
+        const downloadUrl = await this.deps.vault.getDownloadUrl(file);
+        if (!downloadUrl.startsWith('http')) continue;
+        if (msg.platform === 'telegram') {
+          if (file.kind === 'image') {
+            await this.deps.telegram.sendPhoto(msg.externalId, downloadUrl, file.filename);
+          } else if (file.kind === 'audio') {
+            await this.deps.telegram.sendAudio(msg.externalId, downloadUrl, file.filename);
+          } else {
+            await this.deps.telegram.sendDocument(msg.externalId, downloadUrl, file.filename);
+          }
+        } else {
+          await this.sendPlatformMessage(
+            msg.platform,
+            msg.externalId,
+            `📎 ${file.filename}\n${downloadUrl}`
+          );
+        }
+      }
+    }
+
     return {
       userId: user.id,
       conversationId: conversation.id,
-      replyText: result.text,
+      replyText: cleanReplyText || result.text,
       delivered,
     };
   }
