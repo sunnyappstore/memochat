@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
+import { SemanticMemoryCache } from '../cache/memoryCache.js';
 import { config } from '../config.js';
 import { IMemoryStore } from '../db/store.js';
 import {
@@ -148,10 +149,29 @@ async function telegramFetchWithRetry(
 }
 
 export class TelegramClient {
+  private cachedUsername: string | null = null;
+
   constructor(private token = config.TELEGRAM_BOT_TOKEN) {}
 
   isConfigured(): boolean {
     return Boolean(this.token.trim());
+  }
+
+  async getBotUsername(): Promise<string | null> {
+    if (this.cachedUsername) return this.cachedUsername;
+    if (!this.isConfigured()) return null;
+    try {
+      const res = await telegramFetchWithRetry(`https://api.telegram.org/bot${this.token}/getMe`);
+      if (!res.ok) return null;
+      const data = (await res.json()) as { ok?: boolean; result?: { username?: string } };
+      if (data.ok && data.result?.username) {
+        this.cachedUsername = data.result.username;
+        return this.cachedUsername;
+      }
+    } catch {
+      // non-fatal
+    }
+    return null;
   }
 
   async sendMessage(chatId: string, text: string): Promise<boolean> {
@@ -415,6 +435,7 @@ export class UnifiedChannelOrchestrator {
       telegram: TelegramClient;
       whatsapp: WhatsAppClient;
       vault?: CloudflareR2VaultService;
+      cache?: SemanticMemoryCache;
     }
   ) {}
 
@@ -561,6 +582,55 @@ export class UnifiedChannelOrchestrator {
     }
 
     const rawText = (msg.text ?? '').trim();
+
+    // 1-Click Deep Link Account Linking: /start lk_<token>
+    if (msg.platform === 'telegram' && rawText.startsWith('/start lk_')) {
+      const code = rawText.slice('/start '.length).trim();
+      const targetUserId = await this.deps.cache?.consumeEphemeralValue(`tg-link:${code}`);
+      if (!targetUserId) {
+        const replyText =
+          '⚠️ This connect link has expired or was already used. Please click "Connect Telegram" again in MemoKernel.';
+        const delivered = await this.sendPlatformMessage(msg.platform, msg.externalId, replyText);
+        return { userId: user.id, conversationId: conversation.id, replyText, delivered };
+      }
+
+      const targetUser = await store.getUser(targetUserId);
+      if (!targetUser) {
+        const replyText = '⚠️ Target MemoKernel account was not found. Please sign in and try again.';
+        const delivered = await this.sendPlatformMessage(msg.platform, msg.externalId, replyText);
+        return { userId: user.id, conversationId: conversation.id, replyText, delivered };
+      }
+
+      const safeId = msg.externalId.replace(/[^a-zA-Z0-9_-]/g, '');
+      const syntheticEmail = `telegram_${safeId}@channels.memokernel.local`;
+      const syntheticUser = await store.getUserByEmail(syntheticEmail);
+      if (syntheticUser && syntheticUser.id !== targetUser.id) {
+        await store.mergeUserData(syntheticUser.id, targetUser.id);
+        await this.deps.cache?.invalidateUser(syntheticUser.id);
+      }
+
+      await store.upsertChannelLink({
+        userId: targetUser.id,
+        platform: 'telegram',
+        externalId: msg.externalId,
+        displayName: msg.displayName || targetUser.name,
+      });
+      await this.deps.cache?.invalidateUser(targetUser.id);
+
+      const targetConvs = await store.listConversations(targetUser.id);
+      const linkedConv =
+        targetConvs.find((c) => c.title === channelTitle) ??
+        targetConvs[0] ??
+        (await store.createConversation(targetUser.id, channelTitle));
+
+      const replyText = [
+        `✅ Connected to your MemoKernel account (${targetUser.name})!`,
+        `Everything you send here — messages, voice notes, photos, PDFs, and reminders — now syncs automatically with your web workspace.`,
+        `Commands: /reminders, /memories, /finance, /timezone, /done, /snooze 60`,
+      ].join('\n\n');
+      const delivered = await this.sendPlatformMessage(msg.platform, msg.externalId, replyText);
+      return { userId: targetUser.id, conversationId: linkedConv.id, replyText, delivered };
+    }
 
     // Quick slash commands (works even without LLM call)
     if (rawText.startsWith('/start') || rawText.startsWith('/help')) {

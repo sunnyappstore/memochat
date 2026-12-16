@@ -82,6 +82,7 @@ export async function createApp(customStore?: IMemoryStore) {
     telegram,
     whatsapp,
     vault,
+    cache,
   });
 
   // Wire Google Calendar 2-way auto-push on reminder create/snooze/cancel

@@ -455,21 +455,44 @@
               </button>
             </div>
 
-            <form id="linkChannelForm" class="channel-link-form">
-              <input id="channelPlatform" type="hidden" value="telegram" />
+            <div id="tgQuickConnectBox" class="tg-quick-connect">
+              <button id="tgOneClickBtn" type="button" class="btn-primary full-width tg-oneclick-btn">
+                ✈️ Connect Telegram (1-Click)
+              </button>
+              <div class="channel-input-hint">
+                Opens Telegram automatically — just tap <strong>START</strong> to sync instantly. No Chat ID needed!
+              </div>
+              <details class="tg-manual-details">
+                <summary>Or link manually with Chat ID</summary>
+                <form id="linkTelegramManualForm" class="channel-link-form" style="margin-top:6px;">
+                  <div class="channel-input-group">
+                    <input
+                      id="tgManualExternalId"
+                      type="text"
+                      required
+                      autocomplete="off"
+                      placeholder="Telegram Chat ID (e.g. 6465901679)"
+                    />
+                    <button type="submit" class="btn-secondary btn-xs channel-link-submit">Link</button>
+                  </div>
+                </form>
+              </details>
+            </div>
+
+            <form id="linkChannelForm" class="channel-link-form hidden">
+              <input id="channelPlatform" type="hidden" value="whatsapp" />
               <div class="channel-input-group">
                 <input
                   id="channelExternalId"
                   type="text"
                   required
                   autocomplete="off"
-                  placeholder="Telegram Chat ID (e.g. 6465901679)"
+                  placeholder="WhatsApp number (e.g. +8801XXXXXXXXX)"
                 />
                 <button type="submit" class="btn-primary btn-xs channel-link-submit">Link</button>
               </div>
               <div id="channelInputHint" class="channel-input-hint">
-                Get your Chat ID from <code>@userinfobot</code> · Bot:
-                <a href="https://t.me/memokernel_2026_bot" target="_blank" rel="noreferrer">@memokernel_2026_bot</a>
+                Include full country code without spaces or dashes.
               </div>
             </form>
 

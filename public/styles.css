@@ -1251,6 +1251,34 @@ body {
   gap: 6px;
 }
 
+.tg-quick-connect {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tg-oneclick-btn {
+  padding: 9px 14px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  border-radius: 10px;
+}
+
+.tg-manual-details {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.tg-manual-details summary {
+  cursor: pointer;
+  user-select: none;
+  font-weight: 500;
+}
+
+.tg-manual-details summary:hover {
+  color: var(--ink-primary);
+}
+
 .channel-input-group {
   display: flex;
   align-items: stretch;

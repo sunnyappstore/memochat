@@ -1118,40 +1118,76 @@ $('ingestUrlForm').addEventListener('submit', async (e) => {
   }
 });
 
+let tgLinkPollTimer = null;
+
+function stopTgLinkPoll() {
+  if (tgLinkPollTimer) {
+    clearInterval(tgLinkPollTimer);
+    tgLinkPollTimer = null;
+  }
+}
+
 document.querySelectorAll('.channel-plat-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     const plat = btn.dataset.platform || 'telegram';
-    $('channelPlatform').value = plat;
     document.querySelectorAll('.channel-plat-btn').forEach((b) => {
       const active = b.dataset.platform === plat;
       b.classList.toggle('active', active);
       b.setAttribute('aria-selected', String(active));
     });
-    const input = $('channelExternalId');
-    const hint = $('channelInputHint');
-    if (plat === 'whatsapp') {
-      input.placeholder = 'WhatsApp number (e.g. +8801XXXXXXXXX)';
-      hint.innerHTML = 'Include full country code without spaces or dashes.';
-    } else {
-      input.placeholder = 'Telegram Chat ID (e.g. 6465901679)';
-      hint.innerHTML =
-        'Get your Chat ID from <code>@userinfobot</code> · Bot: <a href="https://t.me/memokernel_2026_bot" target="_blank" rel="noreferrer">@memokernel_2026_bot</a>';
+    const isTg = plat === 'telegram';
+    $('tgQuickConnectBox')?.classList.toggle('hidden', !isTg);
+    $('linkChannelForm')?.classList.toggle('hidden', isTg);
+    if (!isTg) {
+      $('channelPlatform').value = 'whatsapp';
+      $('channelExternalId').focus();
     }
-    input.focus();
   });
 });
 
-$('linkChannelForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const platform = $('channelPlatform').value;
-  const externalId = $('channelExternalId').value.trim();
+$('tgOneClickBtn')?.addEventListener('click', async () => {
+  const btn = $('tgOneClickBtn');
+  const prevCount = state.channels.filter((c) => c.platform === 'telegram').length;
+  btn.disabled = true;
+  btn.textContent = 'Opening Telegram...';
+  try {
+    const res = await apiFetch(`/api/users/${state.user.id}/channels/telegram/connect-link`, {
+      method: 'POST',
+    });
+    window.open(res.deepLink, '_blank', 'noopener,noreferrer');
+    showToast('Tap START in Telegram to finish connecting!');
+    stopTgLinkPoll();
+    let ticks = 0;
+    tgLinkPollTimer = setInterval(async () => {
+      ticks++;
+      if (ticks > 30) {
+        stopTgLinkPoll();
+        return;
+      }
+      await loadHub();
+      const nowCount = state.channels.filter((c) => c.platform === 'telegram').length;
+      if (nowCount > prevCount) {
+        stopTgLinkPoll();
+        showToast('Telegram connected & synced!');
+        await Promise.all([loadConversations(), loadMemories(), loadReminders(), loadFinance()]);
+      }
+    }, 3000);
+  } catch (err) {
+    showToast(err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '✈️ Connect Telegram (1-Click)';
+  }
+});
+
+async function submitManualChannelLink(platform, externalId, inputEl) {
   if (!externalId) return;
   try {
     const res = await apiFetch(`/api/users/${state.user.id}/channels/link`, {
       method: 'POST',
       body: JSON.stringify({ platform, externalId }),
     });
-    $('channelExternalId').value = '';
+    if (inputEl) inputEl.value = '';
     showToast(
       res.mergedFromUserId
         ? `Linked ${platform} & merged previous history`
@@ -1166,6 +1202,17 @@ $('linkChannelForm').addEventListener('submit', async (e) => {
   } catch (err) {
     showToast(err.message);
   }
+}
+
+$('linkTelegramManualForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  await submitManualChannelLink('telegram', $('tgManualExternalId').value.trim(), $('tgManualExternalId'));
+});
+
+$('linkChannelForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const platform = $('channelPlatform').value || 'whatsapp';
+  await submitManualChannelLink(platform, $('channelExternalId').value.trim(), $('channelExternalId'));
 });
 
 $('copyMcpConfigBtn').addEventListener('click', async () => {

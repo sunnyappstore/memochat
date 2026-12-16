@@ -917,4 +917,54 @@ describe('Enterprise Persistent Memory Engine', () => {
     expect((await store.listMemories(webUser.id)).length).toBe(1);
     expect((await store.listConversations(webUser.id)).length).toBe(1);
   });
+
+  it('links Telegram account via 1-click /start deep-link token and rejects reuse', async () => {
+    const store = new LocalJsonVectorStore(null);
+    await store.init();
+    const cache = new SemanticMemoryCache('');
+    const webUser = await store.createUser({
+      email: 'oneclick@example.com',
+      passwordHash: 'hash',
+      name: 'Robiul',
+    });
+
+    const router = new StubStructuredLLMRouter([]);
+    const retrieval = new MemoryRetrievalService(store, testEmbedder, cache);
+    const extractor = new MemoryExtractorService(store, testEmbedder, router, cache);
+    const worker = new AsyncMemoryWorker(extractor, '');
+    const scheduler = new ReminderSchedulerService(store, '');
+    const orchestrator = new UnifiedChannelOrchestrator({
+      store,
+      router,
+      retrieval,
+      worker,
+      multimodal: new MultimodalProcessor(''),
+      scheduler,
+      telegram: new TelegramClient(''),
+      whatsapp: new WhatsAppClient('', ''),
+      cache,
+    });
+
+    await cache.setEphemeralValue('tg-link:lk_testtoken123', webUser.id, 600);
+
+    const res = await orchestrator.handleIncomingMessage({
+      platform: 'telegram',
+      externalId: '99887766',
+      displayName: 'Robiul TG',
+      text: '/start lk_testtoken123',
+    });
+    expect(res.userId).toBe(webUser.id);
+    expect(res.replyText).toContain('Connected to your MemoKernel account (Robiul)');
+
+    const links = await store.listChannelLinks(webUser.id);
+    expect(links.some((l) => l.platform === 'telegram' && l.externalId === '99887766')).toBe(true);
+
+    // Token is single-use and cannot be replayed
+    const replay = await orchestrator.handleIncomingMessage({
+      platform: 'telegram',
+      externalId: '99887766',
+      text: '/start lk_testtoken123',
+    });
+    expect(replay.replyText).toContain('expired');
+  });
 });

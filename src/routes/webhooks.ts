@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { Router, Request } from 'express';
 import { z } from 'zod';
 import { SemanticMemoryCache } from '../cache/memoryCache.js';
@@ -62,6 +63,35 @@ export function createWebhooksRouter(deps: {
     });
     return res.status(201).json({ channel: link, mergedFromUserId });
   });
+
+  // 1-Click Telegram Deep Link Connect (t.me/<bot>?start=lk_<token>)
+  api.post(
+    '/users/:userId/channels/telegram/connect-link',
+    requireAuth,
+    requireTenantAccess,
+    async (req, res) => {
+      if (!telegram.isConfigured()) {
+        return res.status(503).json({
+          error: 'Telegram Bot is not configured on this server.',
+          code: 'TELEGRAM_NOT_CONFIGURED',
+        });
+      }
+      const botUsername = await telegram.getBotUsername();
+      if (!botUsername) {
+        return res.status(503).json({
+          error: 'Unable to resolve Telegram bot username. Please retry shortly.',
+          code: 'TELEGRAM_UNAVAILABLE',
+        });
+      }
+      const code = `lk_${crypto.randomBytes(12).toString('base64url')}`;
+      await cache?.setEphemeralValue(`tg-link:${code}`, req.params.userId, 600);
+      return res.json({
+        deepLink: `https://t.me/${botUsername}?start=${code}`,
+        botUsername,
+        expiresInSeconds: 600,
+      });
+    }
+  );
 
   // Telegram Bot Webhook
   api.post('/webhooks/telegram', async (req, res) => {

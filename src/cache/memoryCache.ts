@@ -15,6 +15,7 @@ export class SemanticMemoryCache {
   readonly backend: 'redis' | 'in-memory-lru';
   private redis: Redis | null = null;
   private localMap = new Map<string, { value: HotUserContext; expiresAt: number }>();
+  private ephemeralMap = new Map<string, { value: string; expiresAt: number }>();
   private hits = 0;
   private misses = 0;
 
@@ -103,6 +104,40 @@ export class SemanticMemoryCache {
       return;
     }
     this.localMap.delete(k);
+  }
+
+  async setEphemeralValue(key: string, value: string, ttlSeconds = 600): Promise<void> {
+    const k = `memokernel:v2:eph:${key}`;
+    if (this.redis) {
+      try {
+        await this.redis.set(k, value, 'EX', ttlSeconds);
+        return;
+      } catch {
+        // fallback to in-memory map
+      }
+    }
+    this.ephemeralMap.set(k, { value, expiresAt: Date.now() + ttlSeconds * 1000 });
+  }
+
+  async consumeEphemeralValue(key: string): Promise<string | null> {
+    const k = `memokernel:v2:eph:${key}`;
+    if (this.redis) {
+      try {
+        const val = await this.redis.get(k);
+        if (val) {
+          await this.redis.del(k).catch(() => undefined);
+          return val;
+        }
+      } catch {
+        // fallback to in-memory map
+      }
+    }
+    const entry = this.ephemeralMap.get(k);
+    this.ephemeralMap.delete(k);
+    if (entry && entry.expiresAt > Date.now()) {
+      return entry.value;
+    }
+    return null;
   }
 
   getStats() {
