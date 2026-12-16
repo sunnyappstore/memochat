@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/utils/responsive.dart';
 import '../../../../shared/widgets/app_bottom_sheet.dart';
 import '../../../../shared/widgets/state_views.dart';
 import '../bloc/memory_bloc.dart';
@@ -184,8 +185,10 @@ class _MemoriesPageState extends State<MemoriesPage> {
                   .where((m) => m.category.toLowerCase() == _selectedCategory)
                   .toList();
 
-          return Column(
-            children: [
+          return ResponsiveContent(
+            maxWidth: 920,
+            child: Column(
+              children: [
               // Stats + Pill Tab Switcher Header
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
@@ -265,6 +268,7 @@ class _MemoriesPageState extends State<MemoriesPage> {
                     : _buildGraphList(context, state, isDark),
               ),
             ],
+          ),
           );
         },
       ),

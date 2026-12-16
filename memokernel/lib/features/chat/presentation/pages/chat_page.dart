@@ -11,6 +11,7 @@ import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/network/api_endpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/utils/responsive.dart';
 import '../../../../shared/widgets/app_bottom_sheet.dart';
 import '../../../hub/data/models/hub_models.dart';
 import '../../../hub/presentation/bloc/hub_bloc.dart';
@@ -338,34 +339,37 @@ class _ChatPageState extends State<ChatPage> {
           body: Column(
             children: [
               Expanded(
-                child: state.isLoading && state.messages.isEmpty
-                    ? const Center(child: CircularProgressIndicator())
-                    : state.messages.isEmpty
-                        ? _buildWelcomeEmpty(context, isDark)
-                        : ListView.builder(
-                            controller: _scrollCtrl,
-                            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-                            itemCount: state.messages.length + (state.isSending ? 1 : 0),
-                            itemBuilder: (_, idx) {
-                              if (idx == state.messages.length) {
-                                return _ThinkingBubble(isDark: isDark);
-                              }
-                              final msg = state.messages[idx];
-                              final isUser = msg.role == 'user';
-                              if (isUser) {
-                                return _UserMessageBubble(content: msg.content);
-                              }
-                              return _AssistantMessageBubble(
-                                userId: widget.userId,
-                                content: msg.content,
-                                provider: msg.provider,
-                                latencyMs: msg.latencyMs,
-                                isDark: isDark,
-                                vaultFiles: context.read<HubBloc>().state.overview.files,
-                                onCopy: () => _copyMessage(context, msg.content),
-                              );
-                            },
-                          ),
+                child: ResponsiveContent(
+                  maxWidth: 860,
+                  child: state.isLoading && state.messages.isEmpty
+                      ? const Center(child: CircularProgressIndicator())
+                      : state.messages.isEmpty
+                          ? _buildWelcomeEmpty(context, isDark)
+                          : ListView.builder(
+                              controller: _scrollCtrl,
+                              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                              itemCount: state.messages.length + (state.isSending ? 1 : 0),
+                              itemBuilder: (_, idx) {
+                                if (idx == state.messages.length) {
+                                  return _ThinkingBubble(isDark: isDark);
+                                }
+                                final msg = state.messages[idx];
+                                final isUser = msg.role == 'user';
+                                if (isUser) {
+                                  return _UserMessageBubble(content: msg.content);
+                                }
+                                return _AssistantMessageBubble(
+                                  userId: widget.userId,
+                                  content: msg.content,
+                                  provider: msg.provider,
+                                  latencyMs: msg.latencyMs,
+                                  isDark: isDark,
+                                  vaultFiles: context.read<HubBloc>().state.overview.files,
+                                  onCopy: () => _copyMessage(context, msg.content),
+                                );
+                              },
+                            ),
+                ),
               ),
 
               // Floating Capsule Composer with Attachment Support
@@ -375,7 +379,9 @@ class _ChatPageState extends State<ChatPage> {
                   color: surface,
                   border: Border(top: BorderSide(color: border)),
                 ),
-                child: Column(
+                child: ResponsiveContent(
+                  maxWidth: 860,
+                  child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -521,6 +527,7 @@ class _ChatPageState extends State<ChatPage> {
                     ),
                   ],
                 ),
+                ),
               ),
             ],
           ),
@@ -607,17 +614,20 @@ class _ChatPageState extends State<ChatPage> {
                 style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
               ),
               const SizedBox(height: 22),
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: prompts.length,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  mainAxisSpacing: 10,
-                  crossAxisSpacing: 10,
-                  childAspectRatio: 1.32,
-                ),
-                itemBuilder: (_, idx) {
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final cols = constraints.maxWidth < 340 ? 1 : 2;
+                  return GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: prompts.length,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: cols,
+                      mainAxisSpacing: 10,
+                      crossAxisSpacing: 10,
+                      mainAxisExtent: 118,
+                    ),
+                    itemBuilder: (_, idx) {
                   final (icon, accent, title, prompt) = prompts[idx];
                   return Material(
                     color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
@@ -666,6 +676,8 @@ class _ChatPageState extends State<ChatPage> {
                       ),
                     ),
                   );
+                },
+              );
                 },
               ),
             ],
@@ -717,7 +729,9 @@ class _UserMessageBubble extends StatelessWidget {
     return Align(
       alignment: Alignment.centerRight,
       child: Container(
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
+        constraints: BoxConstraints(
+          maxWidth: (MediaQuery.sizeOf(context).width * 0.78).clamp(220.0, 560.0),
+        ),
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
         decoration: BoxDecoration(
@@ -800,7 +814,9 @@ class _AssistantMessageBubble extends StatelessWidget {
           const SizedBox(width: 9),
           Flexible(
             child: Container(
-              constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
+              constraints: BoxConstraints(
+                maxWidth: (MediaQuery.sizeOf(context).width * 0.78).clamp(220.0, 580.0),
+              ),
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
               decoration: BoxDecoration(
                 color: surface,

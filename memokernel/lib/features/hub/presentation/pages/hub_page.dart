@@ -5,6 +5,7 @@ import '../../../../core/config/app_branding.dart';
 import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/utils/responsive.dart';
 import '../../../../shared/bloc/theme_cubit.dart';
 import '../../../../shared/widgets/app_bottom_sheet.dart';
 import '../../../../shared/widgets/language_picker_sheet.dart';
@@ -379,9 +380,11 @@ class HubPage extends StatelessWidget {
             final cal = state.overview.calendar;
             final fin = state.overview.finance;
 
-            return RefreshIndicator(
-              onRefresh: () async => context.read<HubBloc>().add(HubLoadRequested(user.id)),
-              child: ListView(
+            return ResponsiveContent(
+              maxWidth: 920,
+              child: RefreshIndicator(
+                onRefresh: () async => context.read<HubBloc>().add(HubLoadRequested(user.id)),
+                child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                 children: [
                   // Hero Profile Card
@@ -454,7 +457,10 @@ class HubPage extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 14),
-                        Row(
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             InkWell(
                               borderRadius: BorderRadius.circular(999),
@@ -483,7 +489,6 @@ class HubPage extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            const Spacer(),
                             OutlinedButton.icon(
                               onPressed: () => _openEditProfileDialog(context),
                               style: OutlinedButton.styleFrom(
@@ -493,7 +498,6 @@ class HubPage extends StatelessWidget {
                               icon: const Icon(Icons.edit_outlined, size: 15),
                               label: Text(context.l10n('hub_edit'), style: const TextStyle(fontSize: 12)),
                             ),
-                            const SizedBox(width: 8),
                             TextButton.icon(
                               onPressed: () =>
                                   context.read<AuthBloc>().add(const AuthLogoutRequested()),
@@ -947,6 +951,7 @@ class HubPage extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
             );
           },
         ),

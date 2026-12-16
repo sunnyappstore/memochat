@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/network/api_endpoints.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/responsive.dart';
 import '../../../../shared/widgets/state_views.dart';
 import '../bloc/hub_bloc.dart';
 
@@ -120,8 +121,10 @@ class VaultPage extends StatelessWidget {
             return const Center(child: CircularProgressIndicator());
           }
 
-          return Column(
-            children: [
+          return ResponsiveContent(
+            maxWidth: 920,
+            child: Column(
+              children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                 child: Container(
@@ -286,6 +289,7 @@ class VaultPage extends StatelessWidget {
                       ),
               ),
             ],
+          ),
           );
         },
       ),

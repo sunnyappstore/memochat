@@ -46,9 +46,13 @@ class AppSheetContainer extends StatelessWidget {
     final inkMuted = isDark ? AppColors.darkInkMuted : AppColors.lightInkMuted;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: bottomInset),
-      child: Container(
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: Padding(
+          padding: EdgeInsets.only(bottom: bottomInset),
+          child: Container(
         decoration: BoxDecoration(
           color: surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
@@ -159,7 +163,9 @@ class AppSheetContainer extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ),
+  ),
+);
   }
 }
 

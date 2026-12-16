@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/responsive.dart';
 import '../../../../shared/widgets/app_bottom_sheet.dart';
 import '../../../../shared/widgets/state_views.dart';
 import '../bloc/hub_bloc.dart';
@@ -192,8 +193,10 @@ class FinancePage extends StatelessWidget {
           final fin = state.overview.finance;
           final txs = state.overview.transactions;
 
-          return Column(
-            children: [
+          return ResponsiveContent(
+            maxWidth: 920,
+            child: Column(
+              children: [
               // Summary Banner
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
@@ -332,6 +335,7 @@ class FinancePage extends StatelessWidget {
                       ),
               ),
             ],
+          ),
           );
         },
       ),

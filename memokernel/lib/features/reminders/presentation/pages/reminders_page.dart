@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/responsive.dart';
 import '../../../../shared/widgets/app_bottom_sheet.dart';
 import '../../../../shared/widgets/state_views.dart';
 import '../bloc/reminder_bloc.dart';
@@ -262,8 +263,10 @@ class _RemindersPageState extends State<RemindersPage> {
               ? state.reminders
               : state.reminders.where((r) => r.status == _statusFilter).toList();
 
-          return Column(
-            children: [
+          return ResponsiveContent(
+            maxWidth: 920,
+            child: Column(
+              children: [
               // Stats & Filter Strip
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
@@ -294,16 +297,18 @@ class _RemindersPageState extends State<RemindersPage> {
                     ),
                     if (state.reminders.isNotEmpty) ...[
                       const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          for (final (val, label) in const [
-                            ('all', 'All'),
-                            ('pending', 'Pending'),
-                            ('sent', 'Delivered'),
-                          ])
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          children: [
+                            for (final (val, label) in const [
+                              ('all', 'All'),
+                              ('pending', 'Pending'),
+                              ('sent', 'Delivered'),
+                            ])
+                              ChoiceChip(
                                 label: Text(
                                   label,
                                   style: TextStyle(
@@ -317,8 +322,8 @@ class _RemindersPageState extends State<RemindersPage> {
                                 visualDensity: VisualDensity.compact,
                                 onSelected: (_) => setState(() => _statusFilter = val),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ],
                   ],
@@ -532,6 +537,7 @@ class _RemindersPageState extends State<RemindersPage> {
                       ),
               ),
             ],
+          ),
           );
         },
       ),
