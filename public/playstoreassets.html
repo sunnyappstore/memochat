@@ -726,15 +726,16 @@
 
       async function init() {
         await document.fonts.ready;
-        const [logoImg, realHomeImg] = await Promise.all([
+        const [logoImg, realHomeImg, featureGraphicImg] = await Promise.all([
           loadImage('/logo.jpeg'),
           loadImage('/playstore-home.jpg'),
+          loadImage('/playstore-feature.jpg'),
         ]);
 
         const featuredRow = document.getElementById('featuredRow');
         const screensGrid = document.getElementById('screensGrid');
 
-        // 1. Feature Graphic (1024 x 500, 24-bit JPEG, 15% Safe Zone)
+        // 1. Feature Graphic (1024 x 500, 24-bit JPEG, Studio Obsidian Emerald & Warm Gold)
         createCard({
           title: 'Feature Graphic (Mandatory)',
           spec: '1024 × 500 px · 24-bit JPEG · No Alpha',
@@ -744,80 +745,23 @@
           height: 500,
           container: featuredRow,
           renderFn: (ctx, w, h) => {
-            const grad = ctx.createLinearGradient(0, 0, w, h);
-            grad.addColorStop(0, '#0c2317');
-            grad.addColorStop(0.55, '#08130e');
-            grad.addColorStop(1, '#162518');
-            ctx.fillStyle = grad;
-            ctx.fillRect(0, 0, w, h);
-
-            const glow1 = ctx.createRadialGradient(240, 240, 20, 240, 240, 380);
-            glow1.addColorStop(0, 'rgba(34, 197, 94, 0.25)');
-            glow1.addColorStop(1, 'rgba(34, 197, 94, 0)');
-            ctx.fillStyle = glow1;
-            ctx.fillRect(0, 0, w, h);
-
-            const glow2 = ctx.createRadialGradient(840, 120, 10, 840, 120, 300);
-            glow2.addColorStop(0, 'rgba(245, 158, 11, 0.18)');
-            glow2.addColorStop(1, 'rgba(245, 158, 11, 0)');
-            ctx.fillStyle = glow2;
-            ctx.fillRect(0, 0, w, h);
-
-            // Brand logo + Name (inside 15% safe zone)
-            if (logoImg) {
-              fillRoundRect(ctx, 88, 96, 84, 84, 22, '#ffffff', 'rgba(245,158,11,0.55)', 3);
-              ctx.save();
-              roundRect(ctx, 92, 100, 76, 76, 18);
-              ctx.clip();
-              ctx.drawImage(logoImg, 92, 100, 76, 76);
-              ctx.restore();
+            if (featureGraphicImg) {
+              // Center cover-crop 16:9 studio image cleanly to exact 1024x500
+              const imgRatio = featureGraphicImg.width / featureGraphicImg.height;
+              const boxRatio = w / h;
+              let dw = w, dh = h, dx = 0, dy = 0;
+              if (imgRatio > boxRatio) {
+                dw = h * imgRatio;
+                dx = (w - dw) / 2;
+              } else {
+                dh = w / imgRatio;
+                dy = (h - dh) / 2;
+              }
+              ctx.drawImage(featureGraphicImg, dx, dy, dw, dh);
+              return;
             }
-
-            ctx.fillStyle = '#f3f9f5';
-            ctx.font = '800 54px "Plus Jakarta Sans", sans-serif';
-            ctx.fillText('MemoKernel', 190, 144);
-
-            ctx.fillStyle = '#4ade80';
-            ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
-            ctx.fillText('Your AI Second Brain', 192, 178);
-
-            ctx.fillStyle = '#c6d8cc';
-            ctx.font = '500 20px "Plus Jakarta Sans", sans-serif';
-            drawWrappedText(
-              ctx,
-              'Persistent personal memory, proactive reminders, Cloud Vault OCR & Telegram sync in one private AI workspace.',
-              88,
-              232,
-              500,
-              30,
-              3
-            );
-
-            // Clean pill chips (properly clamped radius!)
-            const chips = ['🧠 Memory', '🔔 Reminders', '☁️ R2 Vault', '✈️ Telegram'];
-            let cx = 88;
-            chips.forEach((chip) => {
-              ctx.font = '700 15px "Plus Jakarta Sans", sans-serif';
-              const cw = ctx.measureText(chip).width + 26;
-              fillRoundRect(ctx, cx, 352, cw, 38, 19, '#13261c', '#2b4a39', 1.5);
-              ctx.fillStyle = '#e2f2e8';
-              ctx.fillText(chip, cx + 13, 376);
-              cx += cw + 10;
-            });
-
-            // Right: Sleek Pixel phone peeking cleanly inside safe area (uses real Home Dashboard screenshot!)
-            drawPixelFrame(
-              ctx,
-              648,
-              42,
-              294,
-              444,
-              (pctx, sx, sy, sw, sh) => {
-                pctx.fillStyle = '#09110d';
-                pctx.fillRect(sx, sy, sw, sh);
-              },
-              realHomeImg
-            );
+            ctx.fillStyle = '#09150f';
+            ctx.fillRect(0, 0, w, h);
           },
         });
 
