@@ -473,9 +473,19 @@ class HubPage extends StatelessWidget {
                                   ),
                                   const SizedBox(width: 8),
                                   OutlinedButton(
-                                    onPressed: () => context
-                                        .read<HubBloc>()
-                                        .add(HubTelegramDisconnectRequested(user.id)),
+                                    onPressed: () async {
+                                      final ok = await showConfirmDeleteSheet(
+                                        context: context,
+                                        title: context.l10n('confirm_disconnect_tg_title'),
+                                        message: context.l10n('confirm_disconnect_tg_msg'),
+                                        confirmLabel: context.l10n('hub_disconnect'),
+                                      );
+                                      if (ok && context.mounted) {
+                                        context
+                                            .read<HubBloc>()
+                                            .add(HubTelegramDisconnectRequested(user.id));
+                                      }
+                                    },
                                     child: Text(context.l10n('hub_disconnect')),
                                   ),
                                 ],

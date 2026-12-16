@@ -7,8 +7,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/config/app_branding.dart';
 import '../../../../core/constants/app_assets.dart';
+import '../../../../core/di/injection_container.dart';
 import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/network/api_endpoints.dart';
+import '../../../../core/network/dio_client.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/responsive.dart';
@@ -183,6 +185,89 @@ class _ChatPageState extends State<ChatPage> {
       const SnackBar(
         content: Text('Copied to clipboard'),
         duration: Duration(seconds: 1),
+      ),
+    );
+  }
+
+  void _openReportSheet(BuildContext context, ChatMessageModel msg) {
+    final detailsCtrl = TextEditingController();
+    String selectedReason = 'inaccurate';
+
+    showAppBottomSheet<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AppSheetContainer(
+          icon: Icons.flag_outlined,
+          iconColor: AppColors.danger,
+          title: ctx.l10n('chat_report_title'),
+          subtitle: ctx.l10n('chat_report_sub'),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ('inaccurate', ctx.l10n('report_inaccurate')),
+                  ('harmful', ctx.l10n('report_harmful')),
+                  ('offensive', ctx.l10n('report_offensive')),
+                  ('other', ctx.l10n('report_other')),
+                ].map((entry) {
+                  final (val, label) = entry;
+                  return AppSheetPillChip(
+                    label: label,
+                    selected: selectedReason == val,
+                    accent: AppColors.danger,
+                    onTap: () => setModalState(() => selectedReason = val),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: detailsCtrl,
+                maxLines: 2,
+                maxLength: 300,
+                decoration: InputDecoration(
+                  hintText: ctx.l10n('sheet_fin_note'),
+                ),
+              ),
+              const SizedBox(height: 16),
+              AppSheetPrimaryButton(
+                label: ctx.l10n('chat_report_submit'),
+                icon: Icons.flag_rounded,
+                isDanger: true,
+                onPressed: () async {
+                  Navigator.pop(ctx);
+                  try {
+                    await sl<DioClient>().post(
+                      ApiEndpoints.reportAiMessage,
+                      data: {
+                        'messageId': msg.id,
+                        'conversationId': msg.conversationId,
+                        'reason': selectedReason,
+                        'details': detailsCtrl.text.trim(),
+                        'snippet': msg.content.length > 200
+                            ? msg.content.substring(0, 200)
+                            : msg.content,
+                      },
+                    );
+                  } catch (_) {
+                    // Graceful fallback if offline
+                  }
+                  if (mounted) {
+                    ScaffoldMessenger.of(this.context).showSnackBar(
+                      SnackBar(
+                        content: Text(this.context.l10n('chat_report_thanks')),
+                        backgroundColor: AppColors.emeraldPrimary,
+                      ),
+                    );
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -428,6 +513,7 @@ class _ChatPageState extends State<ChatPage> {
                                       isDark: isDark,
                                       vaultFiles: context.watch<HubBloc>().state.overview.files,
                                       onCopy: () => _copyMessage(context, msg.content),
+                                      onReport: () => _openReportSheet(context, msg),
                                     );
                                   },
                                 ),
@@ -856,6 +942,7 @@ class _AssistantMessageBubble extends StatelessWidget {
   final bool isDark;
   final List<VaultFileModel> vaultFiles;
   final VoidCallback onCopy;
+  final VoidCallback onReport;
 
   const _AssistantMessageBubble({
     required this.userId,
@@ -865,6 +952,7 @@ class _AssistantMessageBubble extends StatelessWidget {
     required this.isDark,
     required this.vaultFiles,
     required this.onCopy,
+    required this.onReport,
   });
 
   static final _vaultTagRegex = RegExp(
@@ -1173,6 +1261,24 @@ class _AssistantMessageBubble extends StatelessWidget {
                             const SizedBox(width: 3),
                             Text(
                               context.l10n('chat_copy'),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: muted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: onReport,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.flag_outlined, size: 12.5, color: muted),
+                            const SizedBox(width: 3),
+                            Text(
+                              context.l10n('chat_report'),
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,

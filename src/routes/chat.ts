@@ -323,5 +323,33 @@ export function createChatRouter(deps: {
     }
   });
 
+  // Google Play AI-Generated Content Policy: user report/flag endpoint for AI responses
+  const ReportAiSchema = z.object({
+    messageId: z.string().max(120).optional(),
+    conversationId: z.string().max(120).optional(),
+    reason: z.string().min(2).max(120),
+    details: z.string().max(1000).optional().default(''),
+    snippet: z.string().max(500).optional().default(''),
+  });
+
+  api.post('/chat/report', requireAuth, async (req, res) => {
+    const parsed = ReportAiSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Invalid report payload', details: parsed.error.flatten() });
+    }
+    const reportId = `rpt_${Date.now()}`;
+    console.warn('[AI_CONTENT_REPORT]', {
+      reportId,
+      userId: req.authUser?.id,
+      messageId: parsed.data.messageId ?? null,
+      conversationId: parsed.data.conversationId ?? null,
+      reason: parsed.data.reason,
+      details: parsed.data.details,
+      snippet: parsed.data.snippet.slice(0, 200),
+      reportedAt: new Date().toISOString(),
+    });
+    return res.status(201).json({ reported: true, reportId });
+  });
+
   return api;
 }

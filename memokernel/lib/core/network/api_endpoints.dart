@@ -17,6 +17,7 @@ abstract final class ApiEndpoints {
 
   // Chat
   static const String chat = '/api/chat';
+  static const String reportAiMessage = '/api/chat/report';
   static String conversations(String userId) => '/api/users/$userId/conversations';
   static String conversationMessages(String userId, String conversationId) =>
       '/api/users/$userId/conversations/$conversationId/messages';
