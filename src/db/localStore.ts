@@ -271,6 +271,13 @@ export class LocalJsonVectorStore implements IMemoryStore {
       .slice(-limit);
   }
 
+  async countUserMessagesSince(userId: string, sinceIso: string): Promise<number> {
+    const sinceMs = Date.parse(sinceIso);
+    return this.data.messages.filter(
+      (m) => m.userId === userId && m.role === 'user' && Date.parse(m.createdAt) >= sinceMs
+    ).length;
+  }
+
   async listMemories(userId: string, includeInactive = false): Promise<UserMemory[]> {
     const allowed: MemoryStatus[] = includeInactive
       ? ['active', 'superseded', 'compacted']

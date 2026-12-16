@@ -5,37 +5,112 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/state_views.dart';
 import '../bloc/reminder_bloc.dart';
 
-class RemindersPage extends StatelessWidget {
+class RemindersPage extends StatefulWidget {
   final String userId;
 
   const RemindersPage({super.key, required this.userId});
+
+  @override
+  State<RemindersPage> createState() => _RemindersPageState();
+}
+
+class _RemindersPageState extends State<RemindersPage> {
+  String _statusFilter = 'all';
 
   void _showAddReminderSheet(BuildContext context) {
     final titleCtrl = TextEditingController();
     DateTime selectedDue = DateTime.now().add(const Duration(hours: 1));
     String recurrence = 'none';
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
+      backgroundColor: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 8, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+        padding: EdgeInsets.fromLTRB(20, 6, 20, MediaQuery.of(ctx).viewInsets.bottom + 22),
         child: StatefulBuilder(
-          builder: (ctx, setState) => Column(
+          builder: (ctx, setModalState) => Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Schedule Proactive Reminder', style: Theme.of(ctx).textTheme.titleMedium),
-              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppColors.goldPrimary.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: const Icon(
+                      Icons.alarm_add_rounded,
+                      color: AppColors.goldPrimary,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Schedule Proactive Reminder',
+                    style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
               TextField(
                 controller: titleCtrl,
+                autofocus: true,
                 decoration: const InputDecoration(
                   labelText: 'Reminder Title',
                   hintText: 'e.g. Call Sarah or Take vitamins',
+                  prefixIcon: Icon(Icons.edit_notifications_outlined, size: 20),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
+              Text(
+                'Quick Schedule',
+                style: Theme.of(ctx).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ActionChip(
+                    label: const Text('In 15 min', style: TextStyle(fontSize: 12)),
+                    onPressed: () => setModalState(
+                      () => selectedDue = DateTime.now().add(const Duration(minutes: 15)),
+                    ),
+                  ),
+                  ActionChip(
+                    label: const Text('In 1 hour', style: TextStyle(fontSize: 12)),
+                    onPressed: () => setModalState(
+                      () => selectedDue = DateTime.now().add(const Duration(hours: 1)),
+                    ),
+                  ),
+                  ActionChip(
+                    label: const Text('Tomorrow 9 AM', style: TextStyle(fontSize: 12)),
+                    onPressed: () {
+                      final tomorrow = DateTime.now().add(const Duration(days: 1));
+                      setModalState(
+                        () => selectedDue = DateTime(
+                          tomorrow.year,
+                          tomorrow.month,
+                          tomorrow.day,
+                          9,
+                          0,
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
               OutlinedButton.icon(
                 onPressed: () async {
                   final date = await showDatePicker(
@@ -50,7 +125,7 @@ class RemindersPage extends StatelessWidget {
                     initialTime: TimeOfDay.fromDateTime(selectedDue),
                   );
                   if (time == null) return;
-                  setState(() {
+                  setModalState(() {
                     selectedDue = DateTime(
                       date.year,
                       date.month,
@@ -60,29 +135,48 @@ class RemindersPage extends StatelessWidget {
                     );
                   });
                 },
-                icon: const Icon(Icons.schedule_rounded),
+                icon: const Icon(Icons.calendar_today_rounded, size: 17),
                 label: Text(DateFormat('EEE, MMM d · h:mm a').format(selectedDue)),
               ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: recurrence,
-                decoration: const InputDecoration(labelText: 'Repeat'),
-                items: const [
-                  DropdownMenuItem(value: 'none', child: Text('One-time')),
-                  DropdownMenuItem(value: 'daily', child: Text('Daily')),
-                  DropdownMenuItem(value: 'weekly', child: Text('Weekly')),
-                  DropdownMenuItem(value: 'monthly', child: Text('Monthly')),
-                ],
-                onChanged: (v) => setState(() => recurrence = v ?? 'none'),
+              const SizedBox(height: 14),
+              Text(
+                'Repeat',
+                style: Theme.of(ctx).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
               ),
-              const SizedBox(height: 16),
-              FilledButton(
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: const [
+                  ('none', 'Once'),
+                  ('daily', 'Daily'),
+                  ('weekly', 'Weekly'),
+                  ('monthly', 'Monthly'),
+                ].map((entry) {
+                  final (val, label) = entry;
+                  final selected = recurrence == val;
+                  return ChoiceChip(
+                    label: Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: selected ? Colors.white : null,
+                      ),
+                    ),
+                    selected: selected,
+                    selectedColor: AppColors.emeraldPrimary,
+                    onSelected: (_) => setModalState(() => recurrence = val),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 18),
+              FilledButton.icon(
                 onPressed: () {
                   final title = titleCtrl.text.trim();
                   if (title.length < 2) return;
                   context.read<ReminderBloc>().add(
                         ReminderCreateRequested(
-                          userId: userId,
+                          userId: widget.userId,
                           title: title,
                           dueAt: selectedDue,
                           recurrence: recurrence,
@@ -90,7 +184,8 @@ class RemindersPage extends StatelessWidget {
                       );
                   Navigator.pop(ctx);
                 },
-                child: const Text('Schedule Reminder'),
+                icon: const Icon(Icons.check_rounded, size: 18),
+                label: const Text('Schedule Reminder'),
               ),
             ],
           ),
@@ -101,20 +196,53 @@ class RemindersPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final surface = isDark ? AppColors.darkSurface : AppColors.lightSurface;
+    final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Proactive Reminders'),
+        titleSpacing: 16,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Proactive Reminders',
+              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            Text(
+              'Delivered on time in your local timezone',
+              style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
+            ),
+          ],
+        ),
         actions: [
-          IconButton(
-            onPressed: () => context.read<ReminderBloc>().add(ReminderLoadRequested(userId)),
-            icon: const Icon(Icons.refresh_rounded),
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: Material(
+              color: surface,
+              shape: CircleBorder(side: BorderSide(color: border)),
+              child: IconButton(
+                onPressed: () =>
+                    context.read<ReminderBloc>().add(ReminderLoadRequested(widget.userId)),
+                icon: const Icon(Icons.refresh_rounded, size: 19),
+                tooltip: 'Refresh',
+                constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+                padding: EdgeInsets.zero,
+              ),
+            ),
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'reminders_add_fab',
         onPressed: () => _showAddReminderSheet(context),
+        backgroundColor: AppColors.emeraldPrimary,
+        foregroundColor: Colors.white,
+        elevation: 3,
         icon: const Icon(Icons.alarm_add_rounded),
-        label: const Text('New Reminder'),
+        label: const Text('New Reminder', style: TextStyle(fontWeight: FontWeight.w700)),
       ),
       body: BlocBuilder<ReminderBloc, ReminderState>(
         builder: (context, state) {
@@ -124,101 +252,390 @@ class RemindersPage extends StatelessWidget {
           if (state.errorMessage != null && state.reminders.isEmpty) {
             return AppErrorView(
               message: state.errorMessage!,
-              onRetry: () => context.read<ReminderBloc>().add(ReminderLoadRequested(userId)),
-            );
-          }
-          if (state.reminders.isEmpty) {
-            return const AppEmptyView(
-              icon: Icons.notifications_none_rounded,
-              title: 'No Active Reminders',
-              subtitle: 'Schedule reminders here or simply ask MemoKernel in chat.',
+              onRetry: () =>
+                  context.read<ReminderBloc>().add(ReminderLoadRequested(widget.userId)),
             );
           }
 
-          return RefreshIndicator(
-            onRefresh: () async =>
-                context.read<ReminderBloc>().add(ReminderLoadRequested(userId)),
-            child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(14, 14, 14, 90),
-              itemCount: state.reminders.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 10),
-              itemBuilder: (_, idx) {
-                final r = state.reminders[idx];
-                final localDue = DateFormat('MMM d, h:mm a').format(r.dueAt.toLocal());
-                return Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+          final pendingCount = state.reminders.where((r) => r.status == 'pending').length;
+          final sentCount = state.reminders.where((r) => r.status == 'sent').length;
+          final filtered = _statusFilter == 'all'
+              ? state.reminders
+              : state.reminders.where((r) => r.status == _statusFilter).toList();
+
+          return Column(
+            children: [
+              // Stats & Filter Strip
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                child: Column(
+                  children: [
+                    Row(
                       children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: r.status == 'sent'
-                                    ? AppColors.emeraldPrimary.withValues(alpha: 0.14)
-                                    : AppColors.goldPrimary.withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                r.status.toUpperCase(),
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: r.status == 'sent'
-                                      ? AppColors.emeraldPrimary
-                                      : AppColors.goldPrimary,
-                                ),
-                              ),
-                            ),
-                            const Spacer(),
-                            Text(localDue, style: Theme.of(context).textTheme.bodySmall),
-                          ],
+                        Expanded(
+                          child: _ReminderStatCard(
+                            label: 'Upcoming',
+                            value: '$pendingCount',
+                            icon: Icons.schedule_rounded,
+                            color: AppColors.goldPrimary,
+                            isDark: isDark,
+                          ),
                         ),
-                        const SizedBox(height: 8),
-                        Text(r.title, style: Theme.of(context).textTheme.titleMedium),
-                        if (r.notes.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Text(r.notes, style: Theme.of(context).textTheme.bodyMedium),
-                        ],
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            Text(
-                              'via ${r.channel}',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                            const Spacer(),
-                            TextButton(
-                              onPressed: () => context.read<ReminderBloc>().add(
-                                    ReminderSnoozeRequested(userId: userId, reminderId: r.id),
-                                  ),
-                              child: const Text('Snooze 1h'),
-                            ),
-                            TextButton(
-                              onPressed: () => context.read<ReminderBloc>().add(
-                                    ReminderCompleteRequested(userId: userId, reminderId: r.id),
-                                  ),
-                              child: const Text('Done'),
-                            ),
-                            TextButton(
-                              onPressed: () => context.read<ReminderBloc>().add(
-                                    ReminderCancelRequested(userId: userId, reminderId: r.id),
-                                  ),
-                              style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-                              child: const Text('Cancel'),
-                            ),
-                          ],
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _ReminderStatCard(
+                            label: 'Delivered',
+                            value: '$sentCount',
+                            icon: Icons.mark_chat_read_outlined,
+                            color: AppColors.emeraldPrimary,
+                            isDark: isDark,
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                );
-              },
-            ),
+                    if (state.reminders.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          for (final (val, label) in const [
+                            ('all', 'All'),
+                            ('pending', 'Pending'),
+                            ('sent', 'Delivered'),
+                          ])
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                label: Text(
+                                  label,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: _statusFilter == val ? Colors.white : null,
+                                  ),
+                                ),
+                                selected: _statusFilter == val,
+                                selectedColor: AppColors.emeraldPrimary,
+                                visualDensity: VisualDensity.compact,
+                                onSelected: (_) => setState(() => _statusFilter = val),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+
+              Expanded(
+                child: filtered.isEmpty
+                    ? AppEmptyView(
+                        icon: Icons.notifications_none_rounded,
+                        title: state.reminders.isEmpty
+                            ? 'No Active Reminders'
+                            : 'No $_statusFilter reminders',
+                        subtitle:
+                            'Schedule reminders here or simply tell MemoKernel in chat or Telegram.',
+                        actionLabel: state.reminders.isEmpty ? 'Schedule Reminder' : null,
+                        onAction:
+                            state.reminders.isEmpty ? () => _showAddReminderSheet(context) : null,
+                      )
+                    : RefreshIndicator(
+                        onRefresh: () async => context
+                            .read<ReminderBloc>()
+                            .add(ReminderLoadRequested(widget.userId)),
+                        child: ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(16, 6, 16, 96),
+                          itemCount: filtered.length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 10),
+                          itemBuilder: (_, idx) {
+                            final r = filtered[idx];
+                            final dueLocal = r.dueAt.toLocal();
+                            final monthLabel = DateFormat('MMM').format(dueLocal).toUpperCase();
+                            final dayLabel = DateFormat('d').format(dueLocal);
+                            final timeLabel = DateFormat('h:mm a').format(dueLocal);
+                            final isSent = r.status == 'sent';
+                            final statusColor =
+                                isSent ? AppColors.emeraldPrimary : AppColors.goldPrimary;
+
+                            return Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: surface,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(color: border),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      // Calendar Date Badge
+                                      Container(
+                                        width: 52,
+                                        padding: const EdgeInsets.symmetric(vertical: 7),
+                                        decoration: BoxDecoration(
+                                          color: statusColor.withValues(
+                                            alpha: isDark ? 0.18 : 0.11,
+                                          ),
+                                          borderRadius: BorderRadius.circular(13),
+                                          border: Border.all(
+                                            color: statusColor.withValues(alpha: 0.28),
+                                          ),
+                                        ),
+                                        child: Column(
+                                          children: [
+                                            Text(
+                                              monthLabel,
+                                              style: TextStyle(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w800,
+                                                color: statusColor,
+                                                letterSpacing: 0.5,
+                                              ),
+                                            ),
+                                            Text(
+                                              dayLabel,
+                                              style: TextStyle(
+                                                fontSize: 18,
+                                                fontWeight: FontWeight.w800,
+                                                color: isDark
+                                                    ? AppColors.darkInkPrimary
+                                                    : AppColors.lightInkPrimary,
+                                                height: 1.15,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(
+                                                    horizontal: 8,
+                                                    vertical: 2.5,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: statusColor.withValues(alpha: 0.14),
+                                                    borderRadius: BorderRadius.circular(999),
+                                                  ),
+                                                  child: Text(
+                                                    r.status.toUpperCase(),
+                                                    style: TextStyle(
+                                                      fontSize: 10,
+                                                      fontWeight: FontWeight.w800,
+                                                      color: statusColor,
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Icon(
+                                                  Icons.access_time_rounded,
+                                                  size: 13,
+                                                  color: isDark
+                                                      ? AppColors.darkInkMuted
+                                                      : AppColors.lightInkMuted,
+                                                ),
+                                                const SizedBox(width: 3),
+                                                Text(
+                                                  timeLabel,
+                                                  style: theme.textTheme.bodySmall?.copyWith(
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                                const Spacer(),
+                                                Text(
+                                                  r.channel.toUpperCase(),
+                                                  style: theme.textTheme.bodySmall?.copyWith(
+                                                    fontSize: 10,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 6),
+                                            Text(
+                                              r.title,
+                                              style: theme.textTheme.titleMedium?.copyWith(
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                            if (r.notes.isNotEmpty) ...[
+                                              const SizedBox(height: 3),
+                                              Text(
+                                                r.notes,
+                                                style: theme.textTheme.bodyMedium,
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Divider(height: 1, color: border),
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    children: [
+                                      _ActionChipButton(
+                                        icon: Icons.snooze_rounded,
+                                        label: 'Snooze 1h',
+                                        color: AppColors.goldPrimary,
+                                        onTap: () => context.read<ReminderBloc>().add(
+                                              ReminderSnoozeRequested(
+                                                userId: widget.userId,
+                                                reminderId: r.id,
+                                              ),
+                                            ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      _ActionChipButton(
+                                        icon: Icons.check_circle_outline_rounded,
+                                        label: 'Done',
+                                        color: AppColors.emeraldPrimary,
+                                        onTap: () => context.read<ReminderBloc>().add(
+                                              ReminderCompleteRequested(
+                                                userId: widget.userId,
+                                                reminderId: r.id,
+                                              ),
+                                            ),
+                                      ),
+                                      const Spacer(),
+                                      IconButton(
+                                        onPressed: () => context.read<ReminderBloc>().add(
+                                              ReminderCancelRequested(
+                                                userId: widget.userId,
+                                                reminderId: r.id,
+                                              ),
+                                            ),
+                                        icon: Icon(
+                                          Icons.delete_outline_rounded,
+                                          size: 19,
+                                          color: AppColors.danger.withValues(alpha: 0.85),
+                                        ),
+                                        tooltip: 'Cancel Reminder',
+                                        constraints:
+                                            const BoxConstraints(minWidth: 32, minHeight: 32),
+                                        padding: EdgeInsets.zero,
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+              ),
+            ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _ReminderStatCard extends StatelessWidget {
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color color;
+  final bool isDark;
+
+  const _ReminderStatCard({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.color,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.13),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(icon, size: 18, color: color),
+          ),
+          const SizedBox(width: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                value,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      height: 1.1,
+                    ),
+              ),
+              Text(
+                label,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActionChipButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _ActionChipButton({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: color.withValues(alpha: 0.11),
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: color),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

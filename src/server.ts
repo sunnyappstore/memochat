@@ -83,6 +83,7 @@ export async function createApp(customStore?: IMemoryStore) {
     whatsapp,
     vault,
     cache,
+    billing,
   });
 
   // Wire Google Calendar 2-way auto-push on reminder create/snooze/cancel
@@ -165,7 +166,7 @@ export async function createApp(customStore?: IMemoryStore) {
     })
   );
   app.use('/api', createAuthRouter({ store, cache }));
-  app.use('/api', createChatRouter({ store, router, retrieval, worker, multimodal, vault }));
+  app.use('/api', createChatRouter({ store, router, retrieval, worker, multimodal, vault, billing }));
   app.use('/api', createMemoriesRouter({ store, embedder, worker, compactor, cache, billing }));
   app.use('/api', createRemindersRouter({ store, scheduler, billing }));
   app.use('/api', createFilesRouter({ store, vault, multimodal, embedder, cache, billing }));

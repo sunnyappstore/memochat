@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
+import { BillingService } from '../billing/service.js';
 import { SemanticMemoryCache } from '../cache/memoryCache.js';
 import { config } from '../config.js';
 import { IMemoryStore } from '../db/store.js';
@@ -436,6 +437,7 @@ export class UnifiedChannelOrchestrator {
       whatsapp: WhatsAppClient;
       vault?: CloudflareR2VaultService;
       cache?: SemanticMemoryCache;
+      billing?: BillingService;
     }
   ) {}
 
@@ -735,6 +737,19 @@ export class UnifiedChannelOrchestrator {
         : 'No active reminder found to snooze.';
       const delivered = await this.sendPlatformMessage(msg.platform, msg.externalId, replyText);
       return { userId: user.id, conversationId: conversation.id, replyText, delivered };
+    }
+
+    // Enforce daily AI message quota for Free plan before invoking Gemini/multimodal
+    if (this.deps.billing) {
+      const quota = await this.deps.billing.checkQuota(user.id, 'messages');
+      if (!quota.allowed) {
+        const replyText = [
+          `⚡ You've used all ${quota.limit} free AI messages for today.`,
+          `Upgrade to MemoKernel Pro inside the MemoKernel mobile app for unlimited AI chat, memories, reminders & 10 GB Cloud Vault!`,
+        ].join('\n\n');
+        const delivered = await this.sendPlatformMessage(msg.platform, msg.externalId, replyText);
+        return { userId: user.id, conversationId: conversation.id, replyText, delivered };
+      }
     }
 
     // Process multimodal attachments (voice notes, photos, PDFs) & archive originals to R2 Vault

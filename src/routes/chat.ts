@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { BillingService } from '../billing/service.js';
 import { IMemoryStore } from '../db/store.js';
 import {
   MultimodalProcessor,
@@ -41,9 +42,10 @@ export function createChatRouter(deps: {
   worker: AsyncMemoryWorker;
   multimodal?: MultimodalProcessor;
   vault?: CloudflareR2VaultService;
+  billing?: BillingService;
 }) {
   const api = Router();
-  const { store, router, retrieval, worker, multimodal, vault } = deps;
+  const { store, router, retrieval, worker, multimodal, vault, billing } = deps;
 
   api.get('/users/:userId/conversations', requireAuth, requireTenantAccess, async (req, res) => {
     const conversations = await store.listConversations(req.params.userId);
@@ -110,6 +112,17 @@ export function createChatRouter(deps: {
     const userTz = resolveTimezone(timezone, user.timezone);
     if (isValidTimezone(timezone) && timezone.trim() !== user.timezone) {
       await store.updateUserTimezone(userId, timezone.trim()).catch(() => undefined);
+    }
+
+    if (billing) {
+      const quota = await billing.checkQuota(userId, 'messages');
+      if (!quota.allowed) {
+        return res.status(402).json({
+          error: quota.reason,
+          code: 'QUOTA_EXCEEDED',
+          quota,
+        });
+      }
     }
 
     if (attachments.length > 0) {

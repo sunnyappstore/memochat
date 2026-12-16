@@ -6,6 +6,7 @@ export interface PlanLimits {
   maxMemories: number;
   maxReminders: number;
   maxVaultBytes: number;
+  maxDailyMessages: number;
 }
 
 export interface PlanDefinition {
@@ -18,7 +19,7 @@ export interface PlanDefinition {
   features: string[];
 }
 
-export type QuotaResource = 'memories' | 'reminders' | 'vault';
+export type QuotaResource = 'memories' | 'reminders' | 'vault' | 'messages';
 
 export interface QuotaCheckResult {
   allowed: boolean;
@@ -43,8 +44,14 @@ export const BILLING_PLANS: Record<SubscriptionPlan, PlanDefinition> = {
       maxMemories: 50,
       maxReminders: 10,
       maxVaultBytes: 25 * MB,
+      maxDailyMessages: 15,
     },
-    features: ['50 persistent memories', '10 active reminders', '25 MB Cloudflare R2 Vault'],
+    features: [
+      '15 AI chat messages per day',
+      '50 persistent memories',
+      '10 active reminders',
+      '25 MB Cloud Vault',
+    ],
   },
   pro_monthly: {
     id: 'pro_monthly',
@@ -56,6 +63,7 @@ export const BILLING_PLANS: Record<SubscriptionPlan, PlanDefinition> = {
       maxMemories: Number.POSITIVE_INFINITY,
       maxReminders: Number.POSITIVE_INFINITY,
       maxVaultBytes: 10 * GB,
+      maxDailyMessages: Number.POSITIVE_INFINITY,
     },
     features: [
       'Unlimited persistent memories & Knowledge Graph',
@@ -75,6 +83,7 @@ export const BILLING_PLANS: Record<SubscriptionPlan, PlanDefinition> = {
       maxMemories: Number.POSITIVE_INFINITY,
       maxReminders: Number.POSITIVE_INFINITY,
       maxVaultBytes: 50 * GB,
+      maxDailyMessages: Number.POSITIVE_INFINITY,
     },
     features: [
       'Everything in Pro Monthly',
@@ -182,6 +191,35 @@ export class BillingService {
           ? {}
           : {
               reason: `Plan "${BILLING_PLANS[plan].name}" limit reached (${current}/${limit} active reminders). Upgrade to Pro for unlimited reminders.`,
+            }),
+      };
+    }
+
+    if (resource === 'messages') {
+      const limit = limits.maxDailyMessages;
+      if (!Number.isFinite(limit)) {
+        return {
+          allowed: true,
+          plan,
+          resource,
+          current: 0,
+          limit: -1,
+        };
+      }
+      const startOfUtcDay = new Date();
+      startOfUtcDay.setUTCHours(0, 0, 0, 0);
+      const current = await this.store.countUserMessagesSince(userId, startOfUtcDay.toISOString());
+      const allowed = current < limit;
+      return {
+        allowed,
+        plan,
+        resource,
+        current,
+        limit,
+        ...(allowed
+          ? {}
+          : {
+              reason: `Daily free limit reached (${current}/${limit} AI messages today). Upgrade to MemoKernel Pro in the mobile app for unlimited AI chat!`,
             }),
       };
     }

@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:purchases_ui_flutter/purchases_ui_flutter.dart';
 import '../config/app_branding.dart';
@@ -48,13 +49,66 @@ class RevenueCatService {
     }
   }
 
+  bool _hasActivePro(CustomerInfo info) {
+    if (info.entitlements.active.containsKey(AppBranding.revenueCatEntitlementId)) {
+      return true;
+    }
+    return info.entitlements.active.isNotEmpty || info.activeSubscriptions.isNotEmpty;
+  }
+
   Future<bool> isProActive() async {
     if (!_initialized || !isSupportedPlatform) return false;
     try {
       final info = await Purchases.getCustomerInfo();
-      return info.entitlements.active.containsKey(AppBranding.revenueCatEntitlementId);
+      return _hasActivePro(info);
     } catch (_) {
       return false;
+    }
+  }
+
+  Future<List<Package>> fetchAvailablePackages() async {
+    if (!_initialized || !isSupportedPlatform) return const [];
+    try {
+      final offerings = await Purchases.getOfferings();
+      final current = offerings.current;
+      if (current == null) return const [];
+      return current.availablePackages;
+    } catch (e) {
+      debugPrint('[RevenueCatService] fetchAvailablePackages error: $e');
+      return const [];
+    }
+  }
+
+  Future<({bool unlocked, bool cancelled, String? error})> purchasePackage(
+    Package package,
+  ) async {
+    if (!_initialized || !isSupportedPlatform) {
+      return (
+        unlocked: false,
+        cancelled: false,
+        error: 'In-app purchases are only supported on Android & iOS.',
+      );
+    }
+    try {
+      final result = await Purchases.purchase(PurchaseParams.package(package));
+      final active = _hasActivePro(result.customerInfo);
+      return (unlocked: active, cancelled: false, error: null);
+    } on PlatformException catch (e) {
+      final code = PurchasesErrorHelper.getErrorCode(e);
+      if (code == PurchasesErrorCode.purchaseCancelledError) {
+        return (unlocked: false, cancelled: true, error: null);
+      }
+      return (
+        unlocked: false,
+        cancelled: false,
+        error: e.message ?? 'Purchase could not be completed. Please try again.',
+      );
+    } catch (e) {
+      return (
+        unlocked: false,
+        cancelled: false,
+        error: 'Something went wrong while completing your purchase.',
+      );
     }
   }
 
@@ -75,7 +129,7 @@ class RevenueCatService {
     if (!_initialized || !isSupportedPlatform) return false;
     try {
       final info = await Purchases.restorePurchases();
-      return info.entitlements.active.containsKey(AppBranding.revenueCatEntitlementId);
+      return _hasActivePro(info);
     } catch (_) {
       return false;
     }

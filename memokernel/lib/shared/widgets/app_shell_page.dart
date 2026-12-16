@@ -48,6 +48,10 @@ class _AppShellPageState extends State<AppShellPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surface = isDark ? AppColors.darkSurface : AppColors.lightSurface;
+    final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+
     return MultiBlocProvider(
       providers: [
         BlocProvider(
@@ -66,32 +70,37 @@ class _AppShellPageState extends State<AppShellPage> {
       child: Scaffold(
         body: Column(
           children: [
-            if (_isOffline)
-              Material(
-                color: AppColors.danger,
-                child: SafeArea(
-                  bottom: false,
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                    child: const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.wifi_off_rounded, color: Colors.white, size: 15),
-                        SizedBox(width: 8),
-                        Text(
-                          'You are offline. Reconnect to sync MemoKernel.',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              child: _isOffline
+                  ? Material(
+                      color: AppColors.danger,
+                      child: SafeArea(
+                        bottom: false,
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                          child: const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.wifi_off_rounded, color: Colors.white, size: 15),
+                              SizedBox(width: 8),
+                              Text(
+                                'Offline mode — reconnect to sync MemoKernel',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
             Expanded(
               child: IndexedStack(
                 index: _index,
@@ -105,31 +114,143 @@ class _AppShellPageState extends State<AppShellPage> {
             ),
           ],
         ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _index,
-          onDestinationSelected: (i) => setState(() => _index = i),
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.chat_bubble_outline_rounded),
-              selectedIcon: Icon(Icons.chat_bubble_rounded),
-              label: 'Chat',
+        bottomNavigationBar: Container(
+          decoration: BoxDecoration(
+            color: surface,
+            border: Border(top: BorderSide(color: border)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.05),
+                blurRadius: 16,
+                offset: const Offset(0, -4),
+              ),
+            ],
+          ),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: SizedBox(
+                height: 54,
+                child: Stack(
+                  children: [
+                    // Smooth sliding emerald pill indicator (zero transparent-black flash)
+                    AnimatedAlign(
+                      duration: const Duration(milliseconds: 240),
+                      curve: Curves.easeOutCubic,
+                      alignment: Alignment(-1.0 + (_index * (2.0 / 3.0)), 0),
+                      child: FractionallySizedBox(
+                        widthFactor: 0.25,
+                        heightFactor: 1,
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? AppColors.emeraldPrimary.withValues(alpha: 0.2)
+                                : AppColors.emeraldSoft,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: AppColors.emeraldPrimary.withValues(
+                                alpha: isDark ? 0.34 : 0.16,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        _NavItem(
+                          icon: Icons.chat_bubble_outline_rounded,
+                          activeIcon: Icons.chat_bubble_rounded,
+                          label: 'Chat',
+                          selected: _index == 0,
+                          isDark: isDark,
+                          onTap: () => setState(() => _index = 0),
+                        ),
+                        _NavItem(
+                          icon: Icons.psychology_outlined,
+                          activeIcon: Icons.psychology_rounded,
+                          label: 'Memory',
+                          selected: _index == 1,
+                          isDark: isDark,
+                          onTap: () => setState(() => _index = 1),
+                        ),
+                        _NavItem(
+                          icon: Icons.notifications_none_rounded,
+                          activeIcon: Icons.notifications_rounded,
+                          label: 'Remind',
+                          selected: _index == 2,
+                          isDark: isDark,
+                          onTap: () => setState(() => _index = 2),
+                        ),
+                        _NavItem(
+                          icon: Icons.grid_view_outlined,
+                          activeIcon: Icons.grid_view_rounded,
+                          label: 'Hub',
+                          selected: _index == 3,
+                          isDark: isDark,
+                          onTap: () => setState(() => _index = 3),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ),
-            NavigationDestination(
-              icon: Icon(Icons.psychology_outlined),
-              selectedIcon: Icon(Icons.psychology_rounded),
-              label: 'Memory',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.notifications_none_rounded),
-              selectedIcon: Icon(Icons.notifications_rounded),
-              label: 'Remind',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.hub_outlined),
-              selectedIcon: Icon(Icons.hub_rounded),
-              label: 'Hub',
-            ),
-          ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavItem extends StatelessWidget {
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
+  final bool selected;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  const _NavItem({
+    required this.icon,
+    required this.activeIcon,
+    required this.label,
+    required this.selected,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final activeColor = isDark ? AppColors.emeraldLight : AppColors.emeraldPrimary;
+    final inactiveColor = isDark ? AppColors.darkInkMuted : AppColors.lightInkMuted;
+
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                selected ? activeIcon : icon,
+                size: 22,
+                color: selected ? activeColor : inactiveColor,
+              ),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? activeColor : inactiveColor,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

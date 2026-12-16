@@ -393,19 +393,24 @@ class _AuthPageState extends State<AuthPage> {
                                           if (_isRegister) ...[
                                             const SizedBox(height: 10),
                                             Row(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
                                               children: [
-                                                Icon(
-                                                  Icons.auto_fix_high_rounded,
-                                                  size: 14,
-                                                  color: inkMuted,
+                                                Padding(
+                                                  padding: const EdgeInsets.only(top: 1.5),
+                                                  child: Icon(
+                                                    Icons.verified_user_outlined,
+                                                    size: 14,
+                                                    color: inkMuted,
+                                                  ),
                                                 ),
                                                 const SizedBox(width: 6),
                                                 Expanded(
                                                   child: Text(
-                                                    'A display name is generated automatically — you can edit it anytime in Hub.',
+                                                    'Use 8+ characters with uppercase, lowercase, numbers & a symbol for a strong password.',
                                                     style: theme.textTheme.bodySmall?.copyWith(
                                                       color: inkMuted,
                                                       fontSize: 11.5,
+                                                      height: 1.35,
                                                     ),
                                                   ),
                                                 ),

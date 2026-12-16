@@ -147,6 +147,7 @@ export interface IMemoryStore {
 
   addMessage(msg: Omit<ChatMessage, 'id' | 'createdAt'>): Promise<ChatMessage>;
   getMessages(conversationId: string, userId: string, limit?: number): Promise<ChatMessage[]>;
+  countUserMessagesSince(userId: string, sinceIso: string): Promise<number>;
 
   // Memories (Strict per-user isolation on every query)
   listMemories(userId: string, includeInactive?: boolean): Promise<UserMemory[]>;

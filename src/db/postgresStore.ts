@@ -329,6 +329,16 @@ export class PostgresPgVectorStore implements IMemoryStore {
     }));
   }
 
+  async countUserMessagesSince(userId: string, sinceIso: string): Promise<number> {
+    const { rows } = await this.pool.query(
+      `SELECT COUNT(*)::int AS cnt
+       FROM messages
+       WHERE user_id = $1 AND role = 'user' AND created_at >= $2`,
+      [userId, sinceIso]
+    );
+    return Number(rows[0]?.cnt ?? 0);
+  }
+
   private mapMemoryRow(r: Record<string, unknown>): UserMemory {
     return {
       id: String(r.id),
