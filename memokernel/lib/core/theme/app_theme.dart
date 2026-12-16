@@ -83,9 +83,13 @@ abstract final class AppTheme {
       seedColor: AppColors.emeraldLight,
       brightness: Brightness.dark,
       primary: AppColors.emeraldLight,
+      onPrimary: const Color(0xFF052E16),
       secondary: AppColors.goldLight,
       surface: AppColors.darkSurface,
-      error: AppColors.danger,
+      onSurface: AppColors.darkInkPrimary,
+      onSurfaceVariant: AppColors.darkInkSecondary,
+      outline: AppColors.darkBorder,
+      error: AppColors.dangerLight,
     );
 
     return ThemeData(
@@ -93,6 +97,8 @@ abstract final class AppTheme {
       brightness: Brightness.dark,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: AppColors.darkCanvas,
+      iconTheme: const IconThemeData(color: AppColors.darkInkSecondary),
+      dividerTheme: const DividerThemeData(color: AppColors.darkBorder, thickness: 1),
       textTheme: AppTypography.buildTextTheme(
         AppColors.darkInkPrimary,
         AppColors.darkInkSecondary,
@@ -100,6 +106,7 @@ abstract final class AppTheme {
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.darkSurface,
         foregroundColor: AppColors.darkInkPrimary,
+        iconTheme: IconThemeData(color: AppColors.darkInkPrimary),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -117,9 +124,57 @@ abstract final class AppTheme {
           side: const BorderSide(color: AppColors.darkBorder),
         ),
       ),
+      listTileTheme: const ListTileThemeData(
+        textColor: AppColors.darkInkPrimary,
+        iconColor: AppColors.darkInkSecondary,
+        selectedColor: AppColors.emeraldLight,
+        selectedTileColor: AppColors.emeraldSoftDark,
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: AppColors.darkInput,
+        selectedColor: AppColors.emeraldPrimary,
+        disabledColor: AppColors.darkSurface,
+        labelStyle: const TextStyle(
+          color: AppColors.darkInkPrimary,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+        secondaryLabelStyle: const TextStyle(
+          color: Colors.white,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+        side: const BorderSide(color: AppColors.darkBorder),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.darkSurface,
+        titleTextStyle: const TextStyle(
+          color: AppColors.darkInkPrimary,
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+        ),
+        contentTextStyle: const TextStyle(
+          color: AppColors.darkInkSecondary,
+          fontSize: 14,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: AppColors.darkBorder),
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: AppColors.darkSurface,
+        surfaceTintColor: Colors.transparent,
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.darkInput,
+        hintStyle: const TextStyle(color: AppColors.darkInkMuted, fontSize: 14),
+        labelStyle: const TextStyle(color: AppColors.darkInkSecondary, fontSize: 14),
+        floatingLabelStyle: const TextStyle(color: AppColors.emeraldLight, fontWeight: FontWeight.w600),
+        prefixIconColor: AppColors.darkInkMuted,
+        suffixIconColor: AppColors.darkInkMuted,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -143,11 +198,23 @@ abstract final class AppTheme {
           textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
         ),
       ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.darkInkPrimary,
+          side: const BorderSide(color: AppColors.darkBorder),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.emeraldLight,
+        ),
+      ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.darkSurface,
         indicatorColor: AppColors.emeraldSoftDark,
         labelTextStyle: WidgetStateProperty.all(
-          const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+          const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.darkInkPrimary),
         ),
       ),
     );

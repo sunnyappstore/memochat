@@ -11,6 +11,7 @@ import '../../core/utils/responsive.dart';
 import '../../features/auth/data/models/user_model.dart';
 import '../../features/chat/presentation/bloc/chat_bloc.dart';
 import '../../features/chat/presentation/pages/chat_page.dart';
+import '../../features/home/presentation/pages/home_dashboard_page.dart';
 import '../../features/hub/presentation/bloc/hub_bloc.dart';
 import '../../features/hub/presentation/pages/hub_page.dart';
 import '../../features/memories/presentation/bloc/memory_bloc.dart';
@@ -50,6 +51,34 @@ class _AppShellPageState extends State<AppShellPage> {
     super.dispose();
   }
 
+  void _openChatModal(BuildContext innerContext, {String? initialPrompt}) {
+    final chatBloc = innerContext.read<ChatBloc>();
+    final hubBloc = innerContext.read<HubBloc>();
+    Navigator.of(innerContext).push(
+      PageRouteBuilder<void>(
+        transitionDuration: const Duration(milliseconds: 260),
+        reverseTransitionDuration: const Duration(milliseconds: 220),
+        pageBuilder: (_, _, _) => MultiBlocProvider(
+          providers: [
+            BlocProvider.value(value: chatBloc),
+            BlocProvider.value(value: hubBloc),
+          ],
+          child: ChatPage(userId: widget.user.id, initialPrompt: initialPrompt),
+        ),
+        transitionsBuilder: (_, animation, _, child) {
+          final slide = Tween<Offset>(
+            begin: const Offset(0, 0.08),
+            end: Offset.zero,
+          ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic));
+          return FadeTransition(
+            opacity: animation,
+            child: SlideTransition(position: slide, child: child),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -59,21 +88,11 @@ class _AppShellPageState extends State<AppShellPage> {
     final isDesktop = Responsive.isDesktop(context);
 
     final navDestinations = [
-      (Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded, context.l10n('nav_chat')),
+      (Icons.home_outlined, Icons.home_rounded, context.l10n('nav_home')),
       (Icons.psychology_outlined, Icons.psychology_rounded, context.l10n('nav_memory')),
       (Icons.notifications_none_rounded, Icons.notifications_rounded, context.l10n('nav_remind')),
       (Icons.grid_view_outlined, Icons.grid_view_rounded, context.l10n('nav_hub')),
     ];
-
-    final mainContent = IndexedStack(
-      index: _index,
-      children: [
-        ChatPage(userId: widget.user.id),
-        MemoriesPage(userId: widget.user.id),
-        RemindersPage(userId: widget.user.id),
-        HubPage(user: widget.user),
-      ],
-    );
 
     return MultiBlocProvider(
       providers: [
@@ -90,127 +109,205 @@ class _AppShellPageState extends State<AppShellPage> {
           create: (_) => sl<HubBloc>()..add(HubLoadRequested(widget.user.id)),
         ),
       ],
-      child: Scaffold(
-        body: Column(
-          children: [
-            AnimatedSize(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              child: _isOffline
-                  ? Material(
-                      color: AppColors.danger,
-                      child: SafeArea(
-                        bottom: false,
-                        child: Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(Icons.wifi_off_rounded, color: Colors.white, size: 15),
-                              const SizedBox(width: 8),
-                              Flexible(
-                                child: Text(
-                                  context.l10n('offline_banner'),
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
+      child: Builder(
+        builder: (shellCtx) {
+          final mainContent = IndexedStack(
+            index: _index,
+            children: [
+              HomeDashboardPage(
+                user: widget.user,
+                onOpenChat: () => _openChatModal(shellCtx),
+                onOpenChatWithPrompt: (p) => _openChatModal(shellCtx, initialPrompt: p),
+                onSwitchTab: (i) => setState(() => _index = i),
+              ),
+              MemoriesPage(userId: widget.user.id),
+              RemindersPage(userId: widget.user.id),
+              HubPage(user: widget.user),
+            ],
+          );
+
+          return Scaffold(
+            body: Column(
+              children: [
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  child: _isOffline
+                      ? Material(
+                          color: AppColors.danger,
+                          child: SafeArea(
+                            bottom: false,
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(Icons.wifi_off_rounded, color: Colors.white, size: 15),
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      context.l10n('offline_banner'),
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
                                   ),
-                                ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+                Expanded(
+                  child: useSideNav
+                      ? Row(
+                          children: [
+                            _AdaptiveSideNav(
+                              expanded: isDesktop,
+                              selectedIndex: _index,
+                              destinations: navDestinations,
+                              user: widget.user,
+                              isDark: isDark,
+                              onSelect: (i) => setState(() => _index = i),
+                              onOpenChat: () => _openChatModal(shellCtx),
+                            ),
+                            Expanded(child: mainContent),
+                          ],
+                        )
+                      : mainContent,
+                ),
+              ],
+            ),
+            floatingActionButtonLocation: useSideNav
+                ? null
+                : FloatingActionButtonLocation.centerDocked,
+            floatingActionButton: useSideNav
+                ? null
+                : _CenterChatFab(
+                    isDark: isDark,
+                    onTap: () => _openChatModal(shellCtx),
+                  ),
+            bottomNavigationBar: useSideNav
+                ? null
+                : Container(
+                    decoration: BoxDecoration(
+                      color: surface,
+                      border: Border(top: BorderSide(color: border)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: isDark ? 0.32 : 0.06),
+                          blurRadius: 16,
+                          offset: const Offset(0, -4),
+                        ),
+                      ],
+                    ),
+                    child: SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                        child: SizedBox(
+                          height: 54,
+                          child: Row(
+                            children: [
+                              _NavItem(
+                                icon: navDestinations[0].$1,
+                                activeIcon: navDestinations[0].$2,
+                                label: navDestinations[0].$3,
+                                selected: _index == 0,
+                                isDark: isDark,
+                                onTap: () => setState(() => _index = 0),
+                              ),
+                              _NavItem(
+                                icon: navDestinations[1].$1,
+                                activeIcon: navDestinations[1].$2,
+                                label: navDestinations[1].$3,
+                                selected: _index == 1,
+                                isDark: isDark,
+                                onTap: () => setState(() => _index = 1),
+                              ),
+                              const SizedBox(width: 68),
+                              _NavItem(
+                                icon: navDestinations[2].$1,
+                                activeIcon: navDestinations[2].$2,
+                                label: navDestinations[2].$3,
+                                selected: _index == 2,
+                                isDark: isDark,
+                                onTap: () => setState(() => _index = 2),
+                              ),
+                              _NavItem(
+                                icon: navDestinations[3].$1,
+                                activeIcon: navDestinations[3].$2,
+                                label: navDestinations[3].$3,
+                                selected: _index == 3,
+                                isDark: isDark,
+                                onTap: () => setState(() => _index = 3),
                               ),
                             ],
                           ),
                         ),
                       ),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-            Expanded(
-              child: useSideNav
-                  ? Row(
-                      children: [
-                        _AdaptiveSideNav(
-                          expanded: isDesktop,
-                          selectedIndex: _index,
-                          destinations: navDestinations,
-                          user: widget.user,
-                          isDark: isDark,
-                          onSelect: (i) => setState(() => _index = i),
-                        ),
-                        Expanded(child: mainContent),
-                      ],
-                    )
-                  : mainContent,
-            ),
-          ],
-        ),
-        bottomNavigationBar: useSideNav
-            ? null
-            : Container(
-                decoration: BoxDecoration(
-                  color: surface,
-                  border: Border(top: BorderSide(color: border)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.05),
-                      blurRadius: 16,
-                      offset: const Offset(0, -4),
-                    ),
-                  ],
-                ),
-                child: SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    child: SizedBox(
-                      height: 54,
-                      child: Stack(
-                        children: [
-                          // Smooth sliding emerald pill indicator (RTL-aware, zero flash)
-                          AnimatedAlign(
-                            duration: const Duration(milliseconds: 240),
-                            curve: Curves.easeOutCubic,
-                            alignment: AlignmentDirectional(-1.0 + (_index * (2.0 / 3.0)), 0),
-                            child: FractionallySizedBox(
-                              widthFactor: 0.25,
-                              heightFactor: 1,
-                              child: Container(
-                                margin: const EdgeInsets.symmetric(horizontal: 3),
-                                decoration: BoxDecoration(
-                                  color: isDark
-                                      ? AppColors.emeraldPrimary.withValues(alpha: 0.2)
-                                      : AppColors.emeraldSoft,
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                    color: AppColors.emeraldPrimary.withValues(
-                                      alpha: isDark ? 0.34 : 0.16,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          Row(
-                            children: List.generate(navDestinations.length, (i) {
-                              final (icon, activeIcon, label) = navDestinations[i];
-                              return _NavItem(
-                                icon: icon,
-                                activeIcon: activeIcon,
-                                label: label,
-                                selected: _index == i,
-                                isDark: isDark,
-                                onTap: () => setState(() => _index = i),
-                              );
-                            }),
-                          ),
-                        ],
-                      ),
                     ),
                   ),
-                ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _CenterChatFab extends StatelessWidget {
+  final bool isDark;
+  final VoidCallback onTap;
+
+  const _CenterChatFab({required this.isDark, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 60,
+      height: 60,
+      margin: const EdgeInsets.only(top: 12),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.emeraldLight, AppColors.emeraldPrimary, AppColors.emeraldDark],
+        ),
+        border: Border.all(
+          color: isDark ? AppColors.darkCanvas : AppColors.lightCanvas,
+          width: 3.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.emeraldPrimary.withValues(alpha: isDark ? 0.45 : 0.35),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: const Tooltip(
+            message: 'AI Chat',
+            child: Center(
+              child: Icon(
+                Icons.chat_bubble_rounded,
+                color: Colors.white,
+                size: 25,
               ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -223,6 +320,7 @@ class _AdaptiveSideNav extends StatelessWidget {
   final UserModel user;
   final bool isDark;
   final ValueChanged<int> onSelect;
+  final VoidCallback onOpenChat;
 
   const _AdaptiveSideNav({
     required this.expanded,
@@ -231,6 +329,7 @@ class _AdaptiveSideNav extends StatelessWidget {
     required this.user,
     required this.isDark,
     required this.onSelect,
+    required this.onOpenChat,
   });
 
   @override
@@ -291,7 +390,23 @@ class _AdaptiveSideNav extends StatelessWidget {
                   ],
                 ],
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 18),
+
+              // Prominent AI Chat Button on Side Nav
+              FilledButton.icon(
+                onPressed: onOpenChat,
+                style: FilledButton.styleFrom(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: expanded ? 14 : 0,
+                    vertical: 12,
+                  ),
+                ),
+                icon: const Icon(Icons.chat_bubble_rounded, size: 18),
+                label: expanded
+                    ? Text(context.l10n('nav_ai_chat'), style: const TextStyle(fontWeight: FontWeight.w700))
+                    : const SizedBox.shrink(),
+              ),
+              const SizedBox(height: 14),
 
               // Nav Items
               ...List.generate(destinations.length, (i) {

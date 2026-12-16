@@ -115,17 +115,23 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     await result.when(
       success: (convs) async {
         final targetId = state.activeConversationId ?? (convs.isNotEmpty ? convs.first.id : null);
-        emit(state.copyWith(
-          conversations: convs,
-          activeConversationId: targetId,
-          isLoading: false,
-        ));
         if (targetId != null) {
+          emit(state.copyWith(
+            conversations: convs,
+            activeConversationId: targetId,
+          ));
           final msgRes = await _repository.getMessages(event.userId, targetId);
           msgRes.when(
-            success: (msgs) => emit(state.copyWith(messages: msgs)),
-            failure: (err) => emit(state.copyWith(errorMessage: err.message)),
+            success: (msgs) => emit(state.copyWith(messages: msgs, isLoading: false)),
+            failure: (err) => emit(state.copyWith(isLoading: false, errorMessage: err.message)),
           );
+        } else {
+          emit(state.copyWith(
+            conversations: convs,
+            activeConversationId: null,
+            messages: const [],
+            isLoading: false,
+          ));
         }
       },
       failure: (err) async {

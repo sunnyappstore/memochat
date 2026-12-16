@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/responsive.dart';
 import '../../../../shared/widgets/app_bottom_sheet.dart';
@@ -170,13 +171,7 @@ class FinancePage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Finance Tracker'),
-        actions: [
-          IconButton(
-            onPressed: () => context.read<HubBloc>().add(HubLoadRequested(userId)),
-            icon: const Icon(Icons.refresh_rounded, size: 20),
-          ),
-        ],
+        title: Text(context.l10n('finance_title')),
       ),
       floatingActionButton: BlocBuilder<HubBloc, HubState>(
         builder: (context, state) => FloatingActionButton.extended(
@@ -185,7 +180,7 @@ class FinancePage extends StatelessWidget {
           backgroundColor: AppColors.emeraldPrimary,
           foregroundColor: Colors.white,
           icon: const Icon(Icons.add_rounded),
-          label: const Text('Log Entry', style: TextStyle(fontWeight: FontWeight.w700)),
+          label: Text(context.l10n('finance_log'), style: const TextStyle(fontWeight: FontWeight.w700)),
         ),
       ),
       body: BlocBuilder<HubBloc, HubState>(
@@ -204,27 +199,27 @@ class FinancePage extends StatelessWidget {
                   children: [
                     Expanded(
                       child: _FinStatBox(
-                        label: 'Income',
+                        label: context.l10n('finance_income'),
                         value: '${fin.currency} ${fin.totalIncome.toStringAsFixed(0)}',
-                        color: AppColors.emeraldPrimary,
+                        color: AppColors.emeraldText(isDark),
                         isDark: isDark,
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: _FinStatBox(
-                        label: 'Expense',
+                        label: context.l10n('finance_expense'),
                         value: '${fin.currency} ${fin.totalExpense.toStringAsFixed(0)}',
-                        color: AppColors.danger,
+                        color: AppColors.dangerText(isDark),
                         isDark: isDark,
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: _FinStatBox(
-                        label: 'Balance',
+                        label: context.l10n('finance_balance'),
                         value: '${fin.currency} ${fin.netBalance.toStringAsFixed(0)}',
-                        color: AppColors.goldPrimary,
+                        color: AppColors.goldText(isDark),
                         isDark: isDark,
                       ),
                     ),
@@ -252,10 +247,10 @@ class FinancePage extends StatelessWidget {
                             final tx = txs[idx];
                             final isIncome = tx.type == 'income';
                             final accent = isIncome
-                                ? AppColors.emeraldPrimary
+                                ? AppColors.emeraldText(isDark)
                                 : tx.type == 'expense'
-                                    ? AppColors.danger
-                                    : AppColors.goldPrimary;
+                                    ? AppColors.dangerText(isDark)
+                                    : AppColors.goldText(isDark);
 
                             return Container(
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

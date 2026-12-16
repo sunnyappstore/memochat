@@ -23,14 +23,14 @@ class _MemoriesPageState extends State<MemoriesPage> {
 
   static const _categories = ['all', 'fact', 'preference', 'goal', 'constraint', 'episodic'];
 
-  Color _categoryColor(String category) {
+  Color _categoryColor(String category, bool isDark) {
     return switch (category.toLowerCase()) {
-      'fact' => AppColors.emeraldPrimary,
-      'preference' => AppColors.info,
-      'goal' => AppColors.goldPrimary,
-      'constraint' => AppColors.warning,
-      'episodic' => const Color(0xFF7C3AED),
-      _ => AppColors.emeraldPrimary,
+      'fact' => AppColors.emeraldText(isDark),
+      'preference' => AppColors.infoText(isDark),
+      'goal' => AppColors.goldText(isDark),
+      'constraint' => isDark ? AppColors.goldLight : AppColors.warning,
+      'episodic' => isDark ? const Color(0xFFA78BFA) : const Color(0xFF7C3AED),
+      _ => AppColors.emeraldText(isDark),
     };
   }
 
@@ -88,7 +88,7 @@ class _MemoriesPageState extends State<MemoriesPage> {
                     return AppSheetPillChip(
                       label: cat[0].toUpperCase() + cat.substring(1),
                       selected: cat == category,
-                      accent: _categoryColor(cat),
+                      accent: _categoryColor(cat, Theme.of(ctx).brightness == Brightness.dark),
                       onTap: () => setModalState(() => category = cat),
                     );
                   }).toList(),
@@ -121,8 +121,6 @@ class _MemoriesPageState extends State<MemoriesPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final surface = isDark ? AppColors.darkSurface : AppColors.lightSurface;
-    final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
 
     return Scaffold(
       appBar: AppBar(
@@ -140,23 +138,6 @@ class _MemoriesPageState extends State<MemoriesPage> {
             ),
           ],
         ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: Material(
-              color: surface,
-              shape: CircleBorder(side: BorderSide(color: border)),
-              child: IconButton(
-                onPressed: () =>
-                    context.read<MemoryBloc>().add(MemoryLoadRequested(widget.userId)),
-                icon: const Icon(Icons.refresh_rounded, size: 19),
-                tooltip: 'Refresh',
-                constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
-                padding: EdgeInsets.zero,
-              ),
-            ),
-          ),
-        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'memories_add_fab',
@@ -243,7 +224,9 @@ class _MemoriesPageState extends State<MemoriesPage> {
                       final selected = cat == _selectedCategory;
                       return ChoiceChip(
                         label: Text(
-                          cat == 'all' ? 'All' : cat[0].toUpperCase() + cat.substring(1),
+                          cat == 'all'
+                              ? context.l10n('filter_all')
+                              : cat[0].toUpperCase() + cat.substring(1),
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -299,7 +282,7 @@ class _MemoriesPageState extends State<MemoriesPage> {
         separatorBuilder: (_, _) => const SizedBox(height: 10),
         itemBuilder: (_, idx) {
           final m = memories[idx];
-          final accent = _categoryColor(m.category as String);
+          final accent = _categoryColor(m.category as String, isDark);
 
           return Container(
             decoration: BoxDecoration(
@@ -431,7 +414,7 @@ class _MemoriesPageState extends State<MemoriesPage> {
               children: [
                 _GraphNodePill(
                   label: e.subject,
-                  color: AppColors.emeraldPrimary,
+                  color: AppColors.emeraldText(isDark),
                   isDark: isDark,
                 ),
                 Row(
@@ -447,7 +430,7 @@ class _MemoriesPageState extends State<MemoriesPage> {
                       e.predicate,
                       style: AppTypography.mono(
                         fontSize: 11.5,
-                        color: AppColors.goldPrimary,
+                        color: AppColors.goldText(isDark),
                       ),
                     ),
                     const SizedBox(width: 4),
@@ -460,7 +443,7 @@ class _MemoriesPageState extends State<MemoriesPage> {
                 ),
                 _GraphNodePill(
                   label: e.object,
-                  color: AppColors.info,
+                  color: AppColors.infoText(isDark),
                   isDark: isDark,
                 ),
               ],

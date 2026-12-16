@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/l10n/app_localizations.dart';
 import '../../core/theme/app_colors.dart';
 
 class AppErrorView extends StatelessWidget {
@@ -59,7 +60,7 @@ class AppErrorView extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               Text(
-                'Connection Issue',
+                context.l10n('error_title'),
                 style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 6),
@@ -73,7 +74,7 @@ class AppErrorView extends StatelessWidget {
                 FilledButton.icon(
                   onPressed: onRetry,
                   icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: const Text('Try Again'),
+                  label: Text(context.l10n('try_again')),
                 ),
               ],
             ],

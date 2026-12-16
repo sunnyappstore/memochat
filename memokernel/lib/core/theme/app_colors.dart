@@ -24,18 +24,26 @@ abstract final class AppColors {
   static const Color lightInkSecondary = Color(0xFF4B5C52);
   static const Color lightInkMuted = Color(0xFF7B8B81);
 
-  // Dark Mode Surfaces & Ink (Obsidian Emerald)
+  // Dark Mode Surfaces & Ink (Obsidian Emerald — WCAG AA+ contrast)
   static const Color darkCanvas = Color(0xFF09110D);
   static const Color darkSurface = Color(0xFF111C16);
   static const Color darkInput = Color(0xFF17261E);
-  static const Color darkBorder = Color(0xFF22362B);
-  static const Color darkInkPrimary = Color(0xFFF1F7F3);
-  static const Color darkInkSecondary = Color(0xFFB3C7BA);
-  static const Color darkInkMuted = Color(0xFF7A9485);
+  static const Color darkBorder = Color(0xFF284033);
+  static const Color darkInkPrimary = Color(0xFFF3F9F5);
+  static const Color darkInkSecondary = Color(0xFFC6D8CC);
+  static const Color darkInkMuted = Color(0xFF9EB6A8);
 
   // Semantic Status
   static const Color success = Color(0xFF16A34A);
   static const Color warning = Color(0xFFD97706);
   static const Color danger = Color(0xFFDC2626);
+  static const Color dangerLight = Color(0xFFF87171);
   static const Color info = Color(0xFF0284C7);
+  static const Color infoLight = Color(0xFF38BDF8);
+
+  // Adaptive dark-mode text/icon accents
+  static Color emeraldText(bool isDark) => isDark ? emeraldLight : emeraldPrimary;
+  static Color goldText(bool isDark) => isDark ? goldLight : goldPrimary;
+  static Color dangerText(bool isDark) => isDark ? dangerLight : danger;
+  static Color infoText(bool isDark) => isDark ? infoLight : info;
 }

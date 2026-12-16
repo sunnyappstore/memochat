@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/network/api_endpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/responsive.dart';
@@ -32,59 +33,93 @@ class VaultPage extends StatelessWidget {
     };
   }
 
-  Color _kindColor(String kind) {
+  Color _kindColor(String kind, bool isDark) {
     return switch (kind.toLowerCase()) {
-      'image' => AppColors.emeraldPrimary,
-      'pdf' => AppColors.danger,
-      'audio' => const Color(0xFF7C3AED),
-      _ => AppColors.info,
+      'image' => AppColors.emeraldText(isDark),
+      'pdf' => AppColors.dangerText(isDark),
+      'audio' => isDark ? const Color(0xFFA78BFA) : const Color(0xFF7C3AED),
+      _ => AppColors.infoText(isDark),
     };
   }
 
-  Future<void> _pickAndUpload(BuildContext context) async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'mp3', 'wav', 'm4a', 'ogg'],
-      withData: true,
-    );
-    if (result == null || result.files.isEmpty) return;
-    final picked = result.files.first;
-    Uint8List? bytes = picked.bytes;
-    if (bytes == null && picked.path != null) {
-      bytes = await File(picked.path!).readAsBytes();
+  static const int _maxUploadBytes = 3355443; // ~3.2 MB raw (~4.25 MB base64, safely under Vercel 4.5 MB limit)
+
+  String _resolveExtension(PlatformFile picked) {
+    final direct = (picked.extension ?? '').trim().toLowerCase();
+    if (direct.isNotEmpty) return direct;
+    final name = picked.name.trim();
+    final dot = name.lastIndexOf('.');
+    if (dot != -1 && dot < name.length - 1) {
+      return name.substring(dot + 1).toLowerCase();
     }
-    if (bytes == null || !context.mounted) return;
-    if (bytes.length > 8 * 1024 * 1024) {
+    return '';
+  }
+
+  Future<void> _pickAndUpload(BuildContext context) async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'mp3', 'wav', 'm4a', 'ogg'],
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) return;
+      final picked = result.files.first;
+      Uint8List? bytes = picked.bytes;
+      if (bytes == null && picked.path != null) {
+        bytes = await File(picked.path!).readAsBytes();
+      }
+      if (!context.mounted) return;
+      if (bytes == null || bytes.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not read the selected file. Please pick it from local storage.'),
+            backgroundColor: AppColors.danger,
+          ),
+        );
+        return;
+      }
+      if (bytes.length > _maxUploadBytes) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'File is too large (${_formatSize(bytes.length)}). Max allowed is 3.2 MB per upload.',
+            ),
+            backgroundColor: AppColors.danger,
+          ),
+        );
+        return;
+      }
+
+      final ext = _resolveExtension(picked);
+      final mime = switch (ext) {
+        'jpg' || 'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        'pdf' => 'application/pdf',
+        'mp3' => 'audio/mpeg',
+        'wav' => 'audio/wav',
+        'm4a' => 'audio/mp4',
+        'ogg' => 'audio/ogg',
+        _ => 'application/octet-stream',
+      };
+
+      context.read<HubBloc>().add(
+            HubVaultUploadRequested(
+              userId: userId,
+              filename: picked.name,
+              mimeType: mime,
+              dataBase64: base64Encode(bytes),
+            ),
+          );
+    } catch (e) {
+      if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('File too large (max 8 MB per upload).'),
+        SnackBar(
+          content: Text('Failed to select file: $e'),
           backgroundColor: AppColors.danger,
         ),
       );
-      return;
     }
-
-    final ext = (picked.extension ?? '').toLowerCase();
-    final mime = switch (ext) {
-      'jpg' || 'jpeg' => 'image/jpeg',
-      'png' => 'image/png',
-      'webp' => 'image/webp',
-      'pdf' => 'application/pdf',
-      'mp3' => 'audio/mpeg',
-      'wav' => 'audio/wav',
-      'm4a' => 'audio/mp4',
-      'ogg' => 'audio/ogg',
-      _ => 'application/octet-stream',
-    };
-
-    context.read<HubBloc>().add(
-          HubVaultUploadRequested(
-            userId: userId,
-            filename: picked.name,
-            mimeType: mime,
-            dataBase64: base64Encode(bytes),
-          ),
-        );
   }
 
   @override
@@ -96,23 +131,50 @@ class VaultPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Cloud Vault'),
-        actions: [
-          IconButton(
-            onPressed: () => context.read<HubBloc>().add(HubLoadRequested(userId)),
-            icon: const Icon(Icons.refresh_rounded, size: 20),
-          ),
-        ],
+        title: Text(context.l10n('vault_title')),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'vault_upload_fab',
-        onPressed: () => _pickAndUpload(context),
-        backgroundColor: AppColors.emeraldPrimary,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.cloud_upload_outlined),
-        label: const Text('Upload File', style: TextStyle(fontWeight: FontWeight.w700)),
+      floatingActionButton: BlocBuilder<HubBloc, HubState>(
+        builder: (context, state) {
+          return FloatingActionButton.extended(
+            heroTag: 'vault_upload_fab',
+            onPressed: state.isLoading ? null : () => _pickAndUpload(context),
+            backgroundColor: AppColors.emeraldPrimary,
+            foregroundColor: Colors.white,
+            icon: state.isLoading
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  )
+                : const Icon(Icons.cloud_upload_outlined),
+            label: Text(
+              state.isLoading ? context.l10n('vault_uploading') : context.l10n('vault_upload'),
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          );
+        },
       ),
-      body: BlocBuilder<HubBloc, HubState>(
+      body: BlocConsumer<HubBloc, HubState>(
+        listenWhen: (prev, curr) =>
+            (curr.errorMessage != null && curr.errorMessage != prev.errorMessage) ||
+            (curr.infoMessage != null && curr.infoMessage != prev.infoMessage),
+        listener: (context, state) {
+          if (state.errorMessage != null && state.errorMessage!.isNotEmpty) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(state.errorMessage!),
+                backgroundColor: AppColors.danger,
+              ),
+            );
+          } else if (state.infoMessage != null && state.infoMessage!.isNotEmpty) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(state.infoMessage!),
+                backgroundColor: AppColors.emeraldPrimary,
+              ),
+            );
+          }
+        },
         builder: (context, state) {
           final files = state.overview.files;
           final totalBytes = files.fold<int>(0, (sum, f) => sum + f.sizeBytes);
@@ -125,6 +187,11 @@ class VaultPage extends StatelessWidget {
             maxWidth: 920,
             child: Column(
               children: [
+                if (state.isLoading)
+                  const LinearProgressIndicator(
+                    minHeight: 3,
+                    color: AppColors.emeraldPrimary,
+                  ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                 child: Container(
@@ -191,7 +258,7 @@ class VaultPage extends StatelessWidget {
                           separatorBuilder: (_, _) => const SizedBox(height: 10),
                           itemBuilder: (_, idx) {
                             final f = files[idx];
-                            final accent = _kindColor(f.kind);
+                            final accent = _kindColor(f.kind, isDark);
                             final url = f.downloadUrl.isNotEmpty
                                 ? f.downloadUrl
                                 : '${ApiEndpoints.baseUrl}/api/users/$userId/files/${f.id}/download';

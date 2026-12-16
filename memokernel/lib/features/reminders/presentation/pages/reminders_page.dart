@@ -217,23 +217,6 @@ class _RemindersPageState extends State<RemindersPage> {
             ),
           ],
         ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: Material(
-              color: surface,
-              shape: CircleBorder(side: BorderSide(color: border)),
-              child: IconButton(
-                onPressed: () =>
-                    context.read<ReminderBloc>().add(ReminderLoadRequested(widget.userId)),
-                icon: const Icon(Icons.refresh_rounded, size: 19),
-                tooltip: 'Refresh',
-                constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
-                padding: EdgeInsets.zero,
-              ),
-            ),
-          ),
-        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'reminders_add_fab',
@@ -279,7 +262,7 @@ class _RemindersPageState extends State<RemindersPage> {
                             label: context.l10n('rem_upcoming'),
                             value: '$pendingCount',
                             icon: Icons.schedule_rounded,
-                            color: AppColors.goldPrimary,
+                            color: AppColors.goldText(isDark),
                             isDark: isDark,
                           ),
                         ),
@@ -289,7 +272,7 @@ class _RemindersPageState extends State<RemindersPage> {
                             label: context.l10n('rem_delivered'),
                             value: '$sentCount',
                             icon: Icons.mark_chat_read_outlined,
-                            color: AppColors.emeraldPrimary,
+                            color: AppColors.emeraldText(isDark),
                             isDark: isDark,
                           ),
                         ),
@@ -303,10 +286,10 @@ class _RemindersPageState extends State<RemindersPage> {
                           spacing: 8,
                           runSpacing: 6,
                           children: [
-                            for (final (val, label) in const [
-                              ('all', 'All'),
-                              ('pending', 'Pending'),
-                              ('sent', 'Delivered'),
+                            for (final (val, label) in [
+                              ('all', context.l10n('filter_all')),
+                              ('pending', context.l10n('filter_pending')),
+                              ('sent', context.l10n('rem_delivered')),
                             ])
                               ChoiceChip(
                                 label: Text(
@@ -335,11 +318,11 @@ class _RemindersPageState extends State<RemindersPage> {
                     ? AppEmptyView(
                         icon: Icons.notifications_none_rounded,
                         title: state.reminders.isEmpty
-                            ? 'No Active Reminders'
+                            ? context.l10n('rem_empty_title')
                             : 'No $_statusFilter reminders',
                         subtitle:
                             'Schedule reminders here or simply tell MemoKernel in chat or Telegram.',
-                        actionLabel: state.reminders.isEmpty ? 'Schedule Reminder' : null,
+                        actionLabel: state.reminders.isEmpty ? context.l10n('rem_schedule_btn') : null,
                         onAction:
                             state.reminders.isEmpty ? () => _showAddReminderSheet(context) : null,
                       )
@@ -359,7 +342,7 @@ class _RemindersPageState extends State<RemindersPage> {
                             final timeLabel = DateFormat('h:mm a').format(dueLocal);
                             final isSent = r.status == 'sent';
                             final statusColor =
-                                isSent ? AppColors.emeraldPrimary : AppColors.goldPrimary;
+                                isSent ? AppColors.emeraldText(isDark) : AppColors.goldText(isDark);
 
                             return Container(
                               padding: const EdgeInsets.all(14),
@@ -488,8 +471,8 @@ class _RemindersPageState extends State<RemindersPage> {
                                     children: [
                                       _ActionChipButton(
                                         icon: Icons.snooze_rounded,
-                                        label: 'Snooze 1h',
-                                        color: AppColors.goldPrimary,
+                                        label: context.l10n('rem_snooze'),
+                                        color: AppColors.goldText(isDark),
                                         onTap: () => context.read<ReminderBloc>().add(
                                               ReminderSnoozeRequested(
                                                 userId: widget.userId,
@@ -500,8 +483,8 @@ class _RemindersPageState extends State<RemindersPage> {
                                       const SizedBox(width: 8),
                                       _ActionChipButton(
                                         icon: Icons.check_circle_outline_rounded,
-                                        label: 'Done',
-                                        color: AppColors.emeraldPrimary,
+                                        label: context.l10n('rem_done'),
+                                        color: AppColors.emeraldText(isDark),
                                         onTap: () => context.read<ReminderBloc>().add(
                                               ReminderCompleteRequested(
                                                 userId: widget.userId,
@@ -520,7 +503,7 @@ class _RemindersPageState extends State<RemindersPage> {
                                         icon: Icon(
                                           Icons.delete_outline_rounded,
                                           size: 19,
-                                          color: AppColors.danger.withValues(alpha: 0.85),
+                                          color: AppColors.dangerText(isDark),
                                         ),
                                         tooltip: 'Cancel Reminder',
                                         constraints:

@@ -5,7 +5,10 @@ import 'package:google_fonts/google_fonts.dart';
 /// Change fonts here to update typography across the entire app.
 abstract final class AppTypography {
   static TextTheme buildTextTheme(Color primary, Color secondary) {
-    final base = GoogleFonts.plusJakartaSansTextTheme();
+    final base = GoogleFonts.plusJakartaSansTextTheme().apply(
+      bodyColor: primary,
+      displayColor: primary,
+    );
     return base.copyWith(
       headlineMedium: base.headlineMedium?.copyWith(
         fontWeight: FontWeight.w700,
@@ -21,6 +24,10 @@ abstract final class AppTypography {
         fontWeight: FontWeight.w600,
         color: primary,
       ),
+      titleSmall: base.titleSmall?.copyWith(
+        fontWeight: FontWeight.w600,
+        color: primary,
+      ),
       bodyLarge: base.bodyLarge?.copyWith(
         color: primary,
         height: 1.45,
@@ -29,9 +36,19 @@ abstract final class AppTypography {
         color: secondary,
         height: 1.45,
       ),
+      bodySmall: base.bodySmall?.copyWith(
+        color: secondary,
+      ),
       labelLarge: base.labelLarge?.copyWith(
         fontWeight: FontWeight.w600,
         color: primary,
+      ),
+      labelMedium: base.labelMedium?.copyWith(
+        fontWeight: FontWeight.w600,
+        color: primary,
+      ),
+      labelSmall: base.labelSmall?.copyWith(
+        color: secondary,
       ),
     );
   }

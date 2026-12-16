@@ -20,8 +20,9 @@ import '../bloc/chat_bloc.dart';
 
 class ChatPage extends StatefulWidget {
   final String userId;
+  final String? initialPrompt;
 
-  const ChatPage({super.key, required this.userId});
+  const ChatPage({super.key, required this.userId, this.initialPrompt});
 
   @override
   State<ChatPage> createState() => _ChatPageState();
@@ -44,6 +45,12 @@ class _ChatPageState extends State<ChatPage> {
         setState(() => _hasText = nonEmpty);
       }
     });
+    final prompt = widget.initialPrompt?.trim();
+    if (prompt != null && prompt.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _send(prompt);
+      });
+    }
   }
 
   @override
@@ -53,53 +60,83 @@ class _ChatPageState extends State<ChatPage> {
     super.dispose();
   }
 
-  Future<void> _pickAttachment() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'mp3', 'wav', 'm4a', 'ogg'],
-      withData: true,
-    );
-    if (result == null || result.files.isEmpty) return;
-    final picked = result.files.first;
-    Uint8List? bytes = picked.bytes;
-    if (bytes == null && picked.path != null) {
-      bytes = await File(picked.path!).readAsBytes();
+  static const int _maxAttachmentBytes = 3355443; // ~3.2 MB raw (~4.25 MB base64, under Vercel 4.5 MB limit)
+
+  String _resolveExtension(PlatformFile picked) {
+    final direct = (picked.extension ?? '').trim().toLowerCase();
+    if (direct.isNotEmpty) return direct;
+    final name = picked.name.trim();
+    final dot = name.lastIndexOf('.');
+    if (dot != -1 && dot < name.length - 1) {
+      return name.substring(dot + 1).toLowerCase();
     }
-    if (bytes == null) return;
-    if (bytes.length > 6 * 1024 * 1024) {
-      if (mounted) {
+    return '';
+  }
+
+  Future<void> _pickAttachment() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'mp3', 'wav', 'm4a', 'ogg'],
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) return;
+      final picked = result.files.first;
+      Uint8List? bytes = picked.bytes;
+      if (bytes == null && picked.path != null) {
+        bytes = await File(picked.path!).readAsBytes();
+      }
+      if (!mounted) return;
+      if (bytes == null || bytes.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('File is too large (max 6 MB per chat attachment).'),
+            content: Text('Could not read the selected file. Please pick it from local storage.'),
             backgroundColor: AppColors.danger,
           ),
         );
+        return;
       }
-      return;
-    }
+      if (bytes.length > _maxAttachmentBytes) {
+        final mb = (bytes.length / (1024 * 1024)).toStringAsFixed(1);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('File is too large ($mb MB). Max allowed is 3.2 MB per attachment.'),
+            backgroundColor: AppColors.danger,
+          ),
+        );
+        return;
+      }
 
-    final ext = (picked.extension ?? '').toLowerCase();
-    final (kind, mime) = switch (ext) {
-      'jpg' || 'jpeg' => ('image', 'image/jpeg'),
-      'png' => ('image', 'image/png'),
-      'webp' => ('image', 'image/webp'),
-      'pdf' => ('pdf', 'application/pdf'),
-      'mp3' => ('audio', 'audio/mpeg'),
-      'wav' => ('audio', 'audio/wav'),
-      'm4a' => ('audio', 'audio/mp4'),
-      'ogg' => ('audio', 'audio/ogg'),
-      _ => ('image', 'application/octet-stream'),
-    };
+      final ext = _resolveExtension(picked);
+      final (kind, mime) = switch (ext) {
+        'jpg' || 'jpeg' => ('image', 'image/jpeg'),
+        'png' => ('image', 'image/png'),
+        'webp' => ('image', 'image/webp'),
+        'pdf' => ('pdf', 'application/pdf'),
+        'mp3' => ('audio', 'audio/mpeg'),
+        'wav' => ('audio', 'audio/wav'),
+        'm4a' => ('audio', 'audio/mp4'),
+        'ogg' => ('audio', 'audio/ogg'),
+        _ => ('image', 'application/octet-stream'),
+      };
 
-    if (!mounted) return;
-    setState(() {
-      _pendingAttachment = ChatAttachmentPayload(
-        kind: kind,
-        mimeType: mime,
-        dataBase64: base64Encode(bytes!),
-        filename: picked.name,
+      setState(() {
+        _pendingAttachment = ChatAttachmentPayload(
+          kind: kind,
+          mimeType: mime,
+          dataBase64: base64Encode(bytes!),
+          filename: picked.name,
+        );
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to attach file: $e'),
+          backgroundColor: AppColors.danger,
+        ),
       );
-    });
+    }
   }
 
   void _send([String? preset]) {
@@ -128,6 +165,18 @@ class _ChatPageState extends State<ChatPage> {
     });
   }
 
+  Future<void> _onRefresh() async {
+    final chatBloc = context.read<ChatBloc>();
+    final hubBloc = context.read<HubBloc>();
+    final doneFuture = chatBloc.stream
+        .skipWhile((s) => !s.isLoading)
+        .firstWhere((s) => !s.isLoading)
+        .timeout(const Duration(seconds: 8), onTimeout: () => chatBloc.state);
+    chatBloc.add(ChatLoadConversations(widget.userId));
+    hubBloc.add(HubLoadRequested(widget.userId));
+    await doneFuture;
+  }
+
   void _copyMessage(BuildContext context, String text) {
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
@@ -144,7 +193,7 @@ class _ChatPageState extends State<ChatPage> {
       context: context,
       builder: (ctx) => AppSheetContainer(
         icon: Icons.history_rounded,
-        title: 'Conversations',
+        title: context.l10n('chat_conversations'),
         subtitle: '${state.conversations.length} saved thread${state.conversations.length == 1 ? '' : 's'}',
         trailingHeaderAction: FilledButton.icon(
           onPressed: () {
@@ -156,7 +205,7 @@ class _ChatPageState extends State<ChatPage> {
             minimumSize: Size.zero,
           ),
           icon: const Icon(Icons.add_rounded, size: 16),
-          label: const Text('New', style: TextStyle(fontSize: 12)),
+          label: Text(context.l10n('chat_new'), style: const TextStyle(fontSize: 12)),
         ),
         child: state.conversations.isEmpty
             ? Padding(
@@ -267,7 +316,7 @@ class _ChatPageState extends State<ChatPage> {
       builder: (context, state) {
         return Scaffold(
           appBar: AppBar(
-            titleSpacing: 16,
+            titleSpacing: Navigator.of(context).canPop() ? 4 : 16,
             title: Row(
               children: [
                 Container(
@@ -287,34 +336,43 @@ class _ChatPageState extends State<ChatPage> {
                   ),
                 ),
                 const SizedBox(width: 11),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      AppBranding.appName,
-                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-                    ),
-                    Row(
-                      children: [
-                        Container(
-                          width: 6.5,
-                          height: 6.5,
-                          decoration: const BoxDecoration(
-                            color: AppColors.emeraldLight,
-                            shape: BoxShape.circle,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        AppBranding.appName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                      ),
+                      Row(
+                        children: [
+                          Container(
+                            width: 6.5,
+                            height: 6.5,
+                            decoration: const BoxDecoration(
+                              color: AppColors.emeraldLight,
+                              shape: BoxShape.circle,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          AppBranding.appTagline,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            fontSize: 11,
-                            color: inkMuted,
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              AppBranding.appTagline,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontSize: 11,
+                                color: inkMuted,
+                              ),
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -343,32 +401,37 @@ class _ChatPageState extends State<ChatPage> {
                   maxWidth: 860,
                   child: state.isLoading && state.messages.isEmpty
                       ? const Center(child: CircularProgressIndicator())
-                      : state.messages.isEmpty
-                          ? _buildWelcomeEmpty(context, isDark)
-                          : ListView.builder(
-                              controller: _scrollCtrl,
-                              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-                              itemCount: state.messages.length + (state.isSending ? 1 : 0),
-                              itemBuilder: (_, idx) {
-                                if (idx == state.messages.length) {
-                                  return _ThinkingBubble(isDark: isDark);
-                                }
-                                final msg = state.messages[idx];
-                                final isUser = msg.role == 'user';
-                                if (isUser) {
-                                  return _UserMessageBubble(content: msg.content);
-                                }
-                                return _AssistantMessageBubble(
-                                  userId: widget.userId,
-                                  content: msg.content,
-                                  provider: msg.provider,
-                                  latencyMs: msg.latencyMs,
-                                  isDark: isDark,
-                                  vaultFiles: context.read<HubBloc>().state.overview.files,
-                                  onCopy: () => _copyMessage(context, msg.content),
-                                );
-                              },
-                            ),
+                      : RefreshIndicator(
+                          color: AppColors.emeraldPrimary,
+                          onRefresh: _onRefresh,
+                          child: state.messages.isEmpty
+                              ? _buildWelcomeEmpty(context, isDark)
+                              : ListView.builder(
+                                  controller: _scrollCtrl,
+                                  physics: const AlwaysScrollableScrollPhysics(),
+                                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                                  itemCount: state.messages.length + (state.isSending ? 1 : 0),
+                                  itemBuilder: (_, idx) {
+                                    if (idx == state.messages.length) {
+                                      return _ThinkingBubble(isDark: isDark);
+                                    }
+                                    final msg = state.messages[idx];
+                                    final isUser = msg.role == 'user';
+                                    if (isUser) {
+                                      return _UserMessageBubble(content: msg.content);
+                                    }
+                                    return _AssistantMessageBubble(
+                                      userId: widget.userId,
+                                      content: msg.content,
+                                      provider: msg.provider,
+                                      latencyMs: msg.latencyMs,
+                                      isDark: isDark,
+                                      vaultFiles: context.watch<HubBloc>().state.overview.files,
+                                      onCopy: () => _copyMessage(context, msg.content),
+                                    );
+                                  },
+                                ),
+                        ),
                 ),
               ),
 
@@ -409,15 +472,18 @@ class _ChatPageState extends State<ChatPage> {
                               color: AppColors.emeraldPrimary,
                             ),
                             const SizedBox(width: 7),
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 210),
-                              child: Text(
-                                _pendingAttachment!.filename,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: isDark ? AppColors.emeraldLight : AppColors.emeraldDark,
+                            Flexible(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 210),
+                                child: Text(
+                                  _pendingAttachment!.filename,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: isDark ? AppColors.emeraldLight : AppColors.emeraldDark,
+                                  ),
                                 ),
                               ),
                             ),
@@ -565,125 +631,140 @@ class _ChatPageState extends State<ChatPage> {
       ),
     ];
 
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(22),
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      AppColors.emeraldPrimary.withValues(alpha: 0.35),
-                      AppColors.goldLight.withValues(alpha: 0.35),
-                    ],
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.emeraldPrimary.withValues(alpha: isDark ? 0.25 : 0.14),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
+    final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+
+    return LayoutBuilder(
+      builder: (context, viewportConstraints) {
+        return SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: (viewportConstraints.maxHeight - 44).clamp(0.0, double.infinity),
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(22),
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            AppColors.emeraldPrimary.withValues(alpha: 0.35),
+                            AppColors.goldLight.withValues(alpha: 0.35),
+                          ],
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.emeraldPrimary.withValues(alpha: isDark ? 0.25 : 0.14),
+                            blurRadius: 24,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(18),
+                        child: Image.asset(AppAssets.logo, width: 64, height: 64, fit: BoxFit.cover),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      context.l10n('chat_help_today'),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      context.l10n('chat_welcome_sub'),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
+                    ),
+                    const SizedBox(height: 22),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final cols = constraints.maxWidth < 340 ? 1 : 2;
+                        final cardExtent = (118 * textScale).clamp(118.0, 180.0);
+                        return GridView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: prompts.length,
+                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: cols,
+                            mainAxisSpacing: 10,
+                            crossAxisSpacing: 10,
+                            mainAxisExtent: cardExtent,
+                          ),
+                          itemBuilder: (_, idx) {
+                            final (icon, accent, title, prompt) = prompts[idx];
+                            return Material(
+                              color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+                              borderRadius: BorderRadius.circular(18),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(18),
+                                onTap: () => _send(prompt),
+                                child: Container(
+                                  padding: const EdgeInsets.all(13),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(18),
+                                    border: Border.all(
+                                      color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.all(6),
+                                        decoration: BoxDecoration(
+                                          color: accent.withValues(alpha: 0.13),
+                                          borderRadius: BorderRadius.circular(9),
+                                        ),
+                                        child: Icon(icon, size: 16, color: accent),
+                                      ),
+                                      const Spacer(),
+                                      Text(
+                                        title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.labelMedium?.copyWith(
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        prompt,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodySmall?.copyWith(
+                                          fontSize: 11,
+                                          height: 1.3,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        );
+                      },
                     ),
                   ],
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(18),
-                  child: Image.asset(AppAssets.logo, width: 64, height: 64, fit: BoxFit.cover),
-                ),
               ),
-              const SizedBox(height: 16),
-              Text(
-                context.l10n('chat_help_today'),
-                textAlign: TextAlign.center,
-                style: theme.textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.4,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                context.l10n('chat_welcome_sub'),
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
-              ),
-              const SizedBox(height: 22),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final cols = constraints.maxWidth < 340 ? 1 : 2;
-                  return GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: prompts.length,
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: cols,
-                      mainAxisSpacing: 10,
-                      crossAxisSpacing: 10,
-                      mainAxisExtent: 118,
-                    ),
-                    itemBuilder: (_, idx) {
-                  final (icon, accent, title, prompt) = prompts[idx];
-                  return Material(
-                    color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-                    borderRadius: BorderRadius.circular(18),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(18),
-                      onTap: () => _send(prompt),
-                      child: Container(
-                        padding: const EdgeInsets.all(13),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(6),
-                              decoration: BoxDecoration(
-                                color: accent.withValues(alpha: 0.13),
-                                borderRadius: BorderRadius.circular(9),
-                              ),
-                              child: Icon(icon, size: 16, color: accent),
-                            ),
-                            const Spacer(),
-                            Text(
-                              title,
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              prompt,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                fontSize: 11,
-                                height: 1.3,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              );
-                },
-              ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -730,7 +811,7 @@ class _UserMessageBubble extends StatelessWidget {
       alignment: Alignment.centerRight,
       child: Container(
         constraints: BoxConstraints(
-          maxWidth: (MediaQuery.sizeOf(context).width * 0.78).clamp(220.0, 560.0),
+          maxWidth: (MediaQuery.sizeOf(context).width * 0.78).clamp(0.0, 560.0),
         ),
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
@@ -786,7 +867,81 @@ class _AssistantMessageBubble extends StatelessWidget {
     required this.onCopy,
   });
 
-  static final _vaultTagRegex = RegExp(r'\[\[VAULT_FILE:([^\]]+)\]\]');
+  static final _vaultTagRegex = RegExp(
+    r'\[\[\s*[A-Za-z_]*VAULT_FILE\s*:\s*([a-zA-Z0-9_-]+)\s*\]\]',
+    caseSensitive: false,
+  );
+
+  void _openImageViewer(BuildContext context, String url, String filename) {
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.9),
+      builder: (ctx) => Dialog.fullscreen(
+        backgroundColor: Colors.transparent,
+        child: Stack(
+          children: [
+            Center(
+              child: InteractiveViewer(
+                minScale: 0.8,
+                maxScale: 4.0,
+                child: Image.network(
+                  url,
+                  fit: BoxFit.contain,
+                  loadingBuilder: (_, child, progress) {
+                    if (progress == null) return child;
+                    return const Center(
+                      child: CircularProgressIndicator(color: AppColors.emeraldPrimary),
+                    );
+                  },
+                  errorBuilder: (_, _, _) => const Icon(
+                    Icons.broken_image_outlined,
+                    color: Colors.white70,
+                    size: 48,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: MediaQuery.paddingOf(ctx).top + 8,
+              left: 12,
+              right: 12,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      filename,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.open_in_new_rounded, color: Colors.white),
+                    tooltip: 'Open externally',
+                    onPressed: () {
+                      final uri = Uri.tryParse(url);
+                      if (uri != null) {
+                        launchUrl(uri, mode: LaunchMode.externalApplication);
+                      }
+                    },
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, color: Colors.white),
+                    tooltip: 'Close',
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -815,7 +970,7 @@ class _AssistantMessageBubble extends StatelessWidget {
           Flexible(
             child: Container(
               constraints: BoxConstraints(
-                maxWidth: (MediaQuery.sizeOf(context).width * 0.78).clamp(220.0, 580.0),
+                maxWidth: (MediaQuery.sizeOf(context).width * 0.78).clamp(0.0, 580.0),
               ),
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
               decoration: BoxDecoration(
@@ -850,10 +1005,108 @@ class _AssistantMessageBubble extends StatelessWidget {
                           break;
                         }
                       }
-                      final url = (matched != null && matched.downloadUrl.isNotEmpty)
+                      final rawUrl = (matched != null && matched.downloadUrl.isNotEmpty)
                           ? matched.downloadUrl
                           : '${ApiEndpoints.baseUrl}/api/users/$userId/files/$fileId/download';
+                      final url = rawUrl.startsWith('/') ? '${ApiEndpoints.baseUrl}$rawUrl' : rawUrl;
                       final filename = matched?.filename ?? 'Cloud Vault File';
+                      final lowerName = filename.toLowerCase();
+                      final isImage = matched?.kind == 'image' ||
+                          (matched?.mimeType.startsWith('image/') ?? false) ||
+                          lowerName.endsWith('.png') ||
+                          lowerName.endsWith('.jpg') ||
+                          lowerName.endsWith('.jpeg') ||
+                          lowerName.endsWith('.webp') ||
+                          lowerName.endsWith('.gif');
+
+                      if (isImage) {
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 6),
+                          clipBehavior: Clip.antiAlias,
+                          decoration: BoxDecoration(
+                            color: isDark ? AppColors.darkInput : const Color(0xFFF6F3EB),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: border),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              GestureDetector(
+                                onTap: () => _openImageViewer(context, url, filename),
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(maxHeight: 240),
+                                  child: Image.network(
+                                    url,
+                                    fit: BoxFit.cover,
+                                    loadingBuilder: (_, child, progress) {
+                                      if (progress == null) return child;
+                                      return const SizedBox(
+                                        height: 150,
+                                        child: Center(
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: AppColors.emeraldPrimary,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                    errorBuilder: (_, _, _) => InkWell(
+                                      onTap: () {
+                                        final uri = Uri.tryParse(url);
+                                        if (uri != null) {
+                                          launchUrl(uri, mode: LaunchMode.externalApplication);
+                                        }
+                                      },
+                                      child: const SizedBox(
+                                        height: 90,
+                                        child: Column(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            Icon(Icons.image_outlined, size: 26, color: AppColors.emeraldPrimary),
+                                            SizedBox(height: 4),
+                                            Text('Tap to open image', style: TextStyle(fontSize: 11.5)),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.image_outlined,
+                                      size: 14,
+                                      color: AppColors.emeraldPrimary,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        filename,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                                      ),
+                                    ),
+                                    InkWell(
+                                      onTap: () {
+                                        final uri = Uri.tryParse(url);
+                                        if (uri != null) {
+                                          launchUrl(uri, mode: LaunchMode.externalApplication);
+                                        }
+                                      },
+                                      child: Icon(Icons.open_in_new_rounded, size: 15, color: muted),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }
 
                       return Container(
                         margin: const EdgeInsets.only(bottom: 6),
@@ -899,15 +1152,18 @@ class _AssistantMessageBubble extends StatelessWidget {
                     }),
                   ],
                   const SizedBox(height: 8),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       if (latencyMs != null)
                         Text(
                           '${provider ?? 'gemini'} · ${latencyMs}ms',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: AppTypography.mono(fontSize: 10.5, color: muted),
                         ),
-                      if (latencyMs != null) const SizedBox(width: 10),
                       GestureDetector(
                         onTap: onCopy,
                         child: Row(
@@ -916,7 +1172,7 @@ class _AssistantMessageBubble extends StatelessWidget {
                             Icon(Icons.copy_rounded, size: 12.5, color: muted),
                             const SizedBox(width: 3),
                             Text(
-                              'Copy',
+                              context.l10n('chat_copy'),
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
@@ -954,36 +1210,42 @@ class _ThinkingBubble extends StatelessWidget {
             child: Image.asset(AppAssets.logo, width: 28, height: 28, fit: BoxFit.cover),
           ),
           const SizedBox(width: 9),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+          Flexible(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                ),
               ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.emeraldPrimary,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.emeraldPrimary,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  context.l10n('chat_thinking'),
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? AppColors.darkInkSecondary : AppColors.lightInkSecondary,
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Text(
+                      context.l10n('chat_thinking'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: isDark ? AppColors.darkInkSecondary : AppColors.lightInkSecondary,
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],

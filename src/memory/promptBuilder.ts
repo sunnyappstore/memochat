@@ -9,12 +9,12 @@ import {
   UserProfile,
 } from '../types/index.js';
 
-const VAULT_FILE_TAG_REGEX = /\[\[VAULT_FILE:([a-zA-Z0-9_-]+)\]\]/g;
+const VAULT_FILE_TAG_REGEX = /\[\[\s*[A-Za-z_]*VAULT_FILE\s*:\s*([a-zA-Z0-9_-]+)\s*\]\]/gi;
 
 export function extractVaultFileIds(text: string): string[] {
   const ids = new Set<string>();
   let match: RegExpExecArray | null;
-  const re = new RegExp(VAULT_FILE_TAG_REGEX.source, 'g');
+  const re = new RegExp(VAULT_FILE_TAG_REGEX.source, 'gi');
   while ((match = re.exec(text)) !== null) {
     if (match[1]) ids.add(match[1]);
   }

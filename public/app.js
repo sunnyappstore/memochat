@@ -555,9 +555,13 @@ function formatUserMessage(str) {
 }
 
 function formatMarkdown(str) {
-  const normalized = String(str ?? '').replace(/\n*\s*(\[\[VAULT_FILE:[a-zA-Z0-9_-]+\]\])\s*\n*/g, '\n$1\n').trim();
+  const normalized = String(str ?? '')
+    .replace(/\n*\s*(\[\[\s*[A-Za-z_]*VAULT_FILE\s*:\s*[a-zA-Z0-9_-]+\s*\]\])\s*\n*/gi, '\n$1\n')
+    .trim();
   return escapeHtml(normalized)
-    .replace(/\n?\[\[VAULT_FILE:([a-zA-Z0-9_-]+)\]\]\n?/g, (_m, id) => renderVaultFileEmbed(id))
+    .replace(/\n?\[\[\s*[A-Za-z_]*VAULT_FILE\s*:\s*([a-zA-Z0-9_-]+)\s*\]\]\n?/gi, (_m, id) =>
+      renderVaultFileEmbed(id)
+    )
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|\s)\*([^*]+)\*(?=\s|[.,!?:;]|$)/g, '$1<em>$2</em>');

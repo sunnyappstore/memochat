@@ -6,15 +6,14 @@ import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/responsive.dart';
-import '../../../../shared/bloc/theme_cubit.dart';
 import '../../../../shared/widgets/app_bottom_sheet.dart';
-import '../../../../shared/widgets/language_picker_sheet.dart';
 import '../../../../shared/widgets/state_views.dart';
 import '../../../auth/data/models/user_model.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../bloc/hub_bloc.dart';
 import 'finance_page.dart';
 import 'paywall_page.dart';
+import 'profile_page.dart';
 import 'vault_page.dart';
 
 class HubPage extends StatelessWidget {
@@ -55,164 +54,10 @@ class HubPage extends StatelessWidget {
     }
   }
 
-  static const _commonTimezones = [
-    'Asia/Dhaka',
-    'Asia/Kolkata',
-    'Asia/Dubai',
-    'Asia/Singapore',
-    'Asia/Tokyo',
-    'Europe/London',
-    'Europe/Berlin',
-    'America/New_York',
-    'America/Chicago',
-    'America/Los_Angeles',
-    'Australia/Sydney',
-    'UTC',
-  ];
-
-  void _openTimezonePickerSheet(BuildContext context) {
-    String query = '';
-    showAppBottomSheet<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) {
-          final filtered = _commonTimezones
-              .where((tz) => tz.toLowerCase().contains(query.toLowerCase()))
-              .toList();
-          return AppSheetContainer(
-            icon: Icons.public_rounded,
-            title: 'Select Timezone',
-            subtitle: 'Reminders fire accurately in your local time',
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextField(
-                  decoration: const InputDecoration(
-                    hintText: 'Search city or timezone (e.g. Dhaka)...',
-                    prefixIcon: Icon(Icons.search_rounded, size: 20),
-                  ),
-                  onChanged: (v) => setModalState(() => query = v.trim()),
-                ),
-                const SizedBox(height: 12),
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: MediaQuery.of(ctx).size.height * 0.38,
-                  ),
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    itemCount: filtered.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 6),
-                    itemBuilder: (_, idx) {
-                      final tz = filtered[idx];
-                      final selected = tz == user.timezone;
-                      return ListTile(
-                        dense: true,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        selected: selected,
-                        leading: Icon(
-                          selected ? Icons.check_circle_rounded : Icons.schedule_rounded,
-                          size: 18,
-                          color: selected ? AppColors.emeraldPrimary : null,
-                        ),
-                        title: Text(
-                          tz,
-                          style: TextStyle(
-                            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                          ),
-                        ),
-                        onTap: () {
-                          Navigator.pop(ctx);
-                          context.read<AuthBloc>().add(AuthTimezoneUpdateRequested(tz));
-                        },
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  void _openEditProfileDialog(BuildContext context) {
-    final nameCtrl = TextEditingController(text: user.name);
-    final bioCtrl = TextEditingController(text: user.bio);
-    final formKey = GlobalKey<FormState>();
-
-    showAppBottomSheet<void>(
-      context: context,
-      builder: (ctx) => AppSheetContainer(
-        icon: Icons.person_outline_rounded,
-        title: 'Edit Profile',
-        subtitle: 'Customize how MemoKernel addresses you',
-        child: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Display Name',
-                style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-              ),
-              const SizedBox(height: 6),
-              TextFormField(
-                controller: nameCtrl,
-                autofocus: true,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
-                  hintText: 'Your name',
-                  prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
-                ),
-                validator: (v) {
-                  if (v == null || v.trim().length < 2) {
-                    return 'Name must be at least 2 characters';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'Bio (Optional)',
-                style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-              ),
-              const SizedBox(height: 6),
-              TextFormField(
-                controller: bioCtrl,
-                maxLines: 2,
-                maxLength: 240,
-                decoration: const InputDecoration(
-                  hintText: 'Role, goals, or preferences for your AI',
-                  prefixIcon: Icon(Icons.info_outline_rounded, size: 20),
-                ),
-              ),
-              const SizedBox(height: 16),
-              AppSheetPrimaryButton(
-                label: 'Save Changes',
-                icon: Icons.check_rounded,
-                onPressed: () {
-                  if (!(formKey.currentState?.validate() ?? false)) return;
-                  context.read<AuthBloc>().add(
-                        AuthProfileUpdateRequested(
-                          name: nameCtrl.text.trim(),
-                          bio: bioCtrl.text.trim(),
-                        ),
-                      );
-                  Navigator.pop(ctx);
-                },
-              ),
-            ],
-          ),
-        ),
+  void _openProfilePage(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ProfilePage(initialUser: user),
       ),
     );
   }
@@ -291,36 +136,9 @@ class HubPage extends StatelessWidget {
             color: surface,
             shape: CircleBorder(side: BorderSide(color: border)),
             child: IconButton(
-              onPressed: () => showLanguagePickerSheet(context),
-              icon: const Icon(Icons.translate_rounded, size: 19),
-              tooltip: context.l10n('hub_language'),
-              constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
-              padding: EdgeInsets.zero,
-            ),
-          ),
-          const SizedBox(width: 6),
-          Material(
-            color: surface,
-            shape: CircleBorder(side: BorderSide(color: border)),
-            child: IconButton(
-              onPressed: () => context.read<ThemeCubit>().toggleTheme(),
-              icon: Icon(
-                isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                size: 19,
-              ),
-              tooltip: 'Toggle Theme',
-              constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
-              padding: EdgeInsets.zero,
-            ),
-          ),
-          const SizedBox(width: 6),
-          Material(
-            color: surface,
-            shape: CircleBorder(side: BorderSide(color: border)),
-            child: IconButton(
-              onPressed: () => context.read<HubBloc>().add(HubLoadRequested(user.id)),
-              icon: const Icon(Icons.refresh_rounded, size: 19),
-              tooltip: 'Refresh',
+              onPressed: () => _openProfilePage(context),
+              icon: const Icon(Icons.person_outline_rounded, size: 20),
+              tooltip: 'Profile',
               constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
               padding: EdgeInsets.zero,
             ),
@@ -387,137 +205,6 @@ class HubPage extends StatelessWidget {
                 child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                 children: [
-                  // Hero Profile Card
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: surface,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: border),
-                    ),
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 52,
-                              height: 52,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [AppColors.emeraldPrimary, AppColors.emeraldDeep],
-                                ),
-                              ),
-                              child: Center(
-                                child: Text(
-                                  user.initials,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 18,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    user.name,
-                                    style: theme.textTheme.titleMedium?.copyWith(
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    user.email,
-                                    style: theme.textTheme.bodySmall,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  if (user.bio.isNotEmpty) ...[
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      user.bio,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.bodySmall?.copyWith(
-                                        color: isDark
-                                            ? AppColors.darkInkSecondary
-                                            : AppColors.lightInkSecondary,
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            InkWell(
-                              borderRadius: BorderRadius.circular(999),
-                              onTap: () => _openTimezonePickerSheet(context),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                decoration: BoxDecoration(
-                                  color: isDark ? AppColors.darkInput : const Color(0xFFF3EFE6),
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Icons.public_rounded, size: 13, color: inkMuted),
-                                    const SizedBox(width: 5),
-                                    Text(
-                                      user.timezone,
-                                      style: theme.textTheme.bodySmall?.copyWith(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 3),
-                                    Icon(Icons.expand_more_rounded, size: 14, color: inkMuted),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            OutlinedButton.icon(
-                              onPressed: () => _openEditProfileDialog(context),
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                                minimumSize: Size.zero,
-                              ),
-                              icon: const Icon(Icons.edit_outlined, size: 15),
-                              label: Text(context.l10n('hub_edit'), style: const TextStyle(fontSize: 12)),
-                            ),
-                            TextButton.icon(
-                              onPressed: () =>
-                                  context.read<AuthBloc>().add(const AuthLogoutRequested()),
-                              style: TextButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                                minimumSize: Size.zero,
-                              ),
-                              icon: const Icon(Icons.logout_rounded, size: 15),
-                              label: Text(
-                                context.l10n('hub_sign_out'),
-                                style: const TextStyle(fontSize: 12),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-
                   // Premium MemoKernel Pro RevenueCat Banner
                   Container(
                     padding: const EdgeInsets.all(18),
