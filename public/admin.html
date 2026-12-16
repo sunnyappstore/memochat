@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MemoKernel Admin — Control Center</title>
+    <link rel="icon" type="image/jpeg" href="/logo.jpeg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/admin.css" />
+  </head>
+  <body>
+    <!-- Admin Login Gate -->
+    <div id="adminLoginGate" class="login-gate hidden">
+      <div class="login-card">
+        <div class="brand-row">
+          <img src="/logo.jpeg" alt="MemoKernel" class="brand-logo" />
+          <div>
+            <h1>MemoKernel Admin</h1>
+            <p>Restricted Control Center</p>
+          </div>
+        </div>
+        <form id="adminLoginForm" class="login-form">
+          <label for="adminEmail">Admin Email</label>
+          <input id="adminEmail" type="email" required placeholder="suny.dev.io@gmail.com" autocomplete="email" />
+          <label for="adminPassword">Password</label>
+          <input id="adminPassword" type="password" required placeholder="Enter password" autocomplete="current-password" />
+          <div id="adminLoginError" class="error-box hidden"></div>
+          <button id="adminLoginBtn" type="submit" class="btn-primary full">Sign In to Admin</button>
+        </form>
+        <p class="login-note">Only authorized admin accounts can access /admin.</p>
+      </div>
+    </div>
+
+    <!-- Main Admin Shell -->
+    <div id="adminShell" class="admin-shell hidden">
+      <aside class="admin-sidebar">
+        <div class="brand-row">
+          <img src="/logo.jpeg" alt="MemoKernel" class="brand-logo" />
+          <div>
+            <h2>MemoKernel</h2>
+            <span class="badge-pro">ADMIN</span>
+          </div>
+        </div>
+
+        <nav class="nav-list">
+          <button class="nav-btn active" data-section="overview" type="button">📊 Overview &amp; Health</button>
+          <button class="nav-btn" data-section="users" type="button">👥 Users &amp; Billing</button>
+          <button class="nav-btn" data-section="broadcast" type="button">📣 Telegram Broadcast</button>
+        </nav>
+
+        <div class="sidebar-footer">
+          <div id="adminProfileBox" class="profile-mini">
+            <strong id="adminNameLabel">Admin</strong>
+            <small id="adminEmailLabel">suny.dev.io@gmail.com</small>
+          </div>
+          <div class="footer-actions">
+            <button id="themeToggleBtn" class="btn-ghost btn-sm" type="button">🌙 Theme</button>
+            <button id="adminLogoutBtn" class="btn-danger-ghost btn-sm" type="button">Sign Out</button>
+          </div>
+        </div>
+      </aside>
+
+      <main class="admin-main">
+        <header class="admin-topbar">
+          <div>
+            <h1 id="sectionTitle">Overview &amp; System Health</h1>
+            <p id="sectionSub">Real-time metrics across Web, Mobile App &amp; Telegram</p>
+          </div>
+          <div class="topbar-actions">
+            <button id="triggerRemindersBtn" class="btn-outline btn-sm" type="button">🔔 Trigger Reminder Cron</button>
+            <button id="refreshAllBtn" class="btn-primary btn-sm" type="button">↻ Refresh</button>
+          </div>
+        </header>
+
+        <!-- SECTION 1: Overview & Health -->
+        <section id="secOverview" class="sec-panel">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span class="kpi-label">Total Users</span>
+              <strong id="kpiTotalUsers" class="kpi-val">—</strong>
+              <small id="kpiNewToday" class="kpi-sub">+0 today</small>
+            </div>
+            <div class="kpi-card accent-emerald">
+              <span class="kpi-label">Pro Subscribers</span>
+              <strong id="kpiProUsers" class="kpi-val">—</strong>
+              <small id="kpiProBreakdown" class="kpi-sub">0 monthly · 0 yearly</small>
+            </div>
+            <div class="kpi-card accent-gold">
+              <span class="kpi-label">Estimated MRR</span>
+              <strong id="kpiMrr" class="kpi-val">$0</strong>
+              <small class="kpi-sub">RevenueCat Mobile Plans</small>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Today's AI Messages</span>
+              <strong id="kpiTodayMsgs" class="kpi-val">—</strong>
+              <small id="kpiFreeQuota" class="kpi-sub">Free limit: 15/day</small>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Memories &amp; Reminders</span>
+              <strong id="kpiMemRem" class="kpi-val">—</strong>
+              <small id="kpiTgCount" class="kpi-sub">0 Telegram linked</small>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Cloud Vault Usage</span>
+              <strong id="kpiVault" class="kpi-val">—</strong>
+              <small id="kpiVaultFiles" class="kpi-sub">0 files stored</small>
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div class="panel-card">
+              <div class="panel-head">
+                <h3>System Infrastructure Health</h3>
+                <span id="uptimeBadge" class="pill pill-green">Online</span>
+              </div>
+              <div id="healthGrid" class="health-grid"></div>
+            </div>
+
+            <div class="panel-card">
+              <div class="panel-head">
+                <h3>Top Heavy AI Users (Today)</h3>
+                <span class="pill pill-gold">Cost Watch</span>
+              </div>
+              <div id="heavyUsersList" class="heavy-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 2: Users & Billing -->
+        <section id="secUsers" class="sec-panel hidden">
+          <div class="panel-card">
+            <div class="users-toolbar">
+              <input id="userSearchInput" type="search" placeholder="Search by name, email, or user ID..." />
+              <div class="filter-pills">
+                <button class="filter-pill active" data-filter="all" type="button">All</button>
+                <button class="filter-pill" data-filter="pro" type="button">Pro</button>
+                <button class="filter-pill" data-filter="free" type="button">Free</button>
+                <button class="filter-pill" data-filter="telegram" type="button">Telegram</button>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table class="users-table">
+                <thead>
+                  <tr>
+                    <th>User</th>
+                    <th>Plan</th>
+                    <th>AI Today</th>
+                    <th>Memories / Vault</th>
+                    <th>Channels</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="usersTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 3: Telegram Broadcast -->
+        <section id="secBroadcast" class="sec-panel hidden">
+          <div class="panel-card broadcast-card">
+            <div class="panel-head">
+              <h3>Telegram Broadcast Center</h3>
+              <span class="pill pill-green">Instant Delivery</span>
+            </div>
+            <p class="muted-text">
+              Send product announcements, maintenance alerts, or Pro upgrade offers directly to your Telegram-connected users.
+            </p>
+            <form id="broadcastForm" class="broadcast-form">
+              <label for="broadcastTarget">Target Audience</label>
+              <select id="broadcastTarget">
+                <option value="all">All Telegram-Linked Users</option>
+                <option value="free">Free Users Only (Upgrade Offers)</option>
+                <option value="pro">Pro Subscribers Only</option>
+              </select>
+
+              <label for="broadcastMessage">Message (supports **bold** &amp; *italic*)</label>
+              <textarea
+                id="broadcastMessage"
+                rows="5"
+                required
+                placeholder="e.g. 🚀 New MemoKernel update is live! Voice notes & Cloud Vault are now faster than ever."
+              ></textarea>
+
+              <div class="broadcast-actions">
+                <button id="sendBroadcastBtn" type="submit" class="btn-primary">📣 Send Broadcast Now</button>
+                <span id="broadcastResult" class="broadcast-result"></span>
+              </div>
+            </form>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div id="adminToast" class="toast hidden"></div>
+    <script src="/admin.js" type="module"></script>
+  </body>
+</html>

@@ -15,6 +15,7 @@ const RawEnvSchema = z.object({
   PORT: z.coerce.number().default(3000),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   // Authentication & Security
+  ADMIN_EMAILS: z.string().default('suny.dev.io@gmail.com'),
   JWT_SECRET: z.string().optional().default(''),
   TOKEN_ENCRYPTION_KEY: z.string().optional().default(''),
   JWT_EXPIRES_IN: z.string().default('7d'),
@@ -98,3 +99,12 @@ export function parseConfig(env: NodeJS.ProcessEnv = process.env) {
 
 export const config = parseConfig(process.env);
 export type AppConfig = ReturnType<typeof parseConfig>;
+
+export function isAdminEmail(email: string | undefined | null): boolean {
+  if (!email) return false;
+  const normalized = email.trim().toLowerCase();
+  const list = config.ADMIN_EMAILS.split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return list.includes(normalized);
+}

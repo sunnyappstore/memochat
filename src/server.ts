@@ -27,6 +27,7 @@ import { MemoryRetrievalService } from './memory/retrieval.js';
 import { AsyncMemoryWorker } from './memory/worker.js';
 import { StudyQuizService } from './quiz/generator.js';
 import { ReminderSchedulerService } from './reminders/scheduler.js';
+import { createAdminRouter } from './routes/admin.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createBillingRouter } from './routes/billing.js';
 import { createCalendarRouter } from './routes/calendar.js';
@@ -166,6 +167,7 @@ export async function createApp(customStore?: IMemoryStore) {
     })
   );
   app.use('/api', createAuthRouter({ store, cache }));
+  app.use('/api', createAdminRouter({ store, billing, cache, scheduler, telegram, vault }));
   app.use('/api', createChatRouter({ store, router, retrieval, worker, multimodal, vault, billing }));
   app.use('/api', createMemoriesRouter({ store, embedder, worker, compactor, cache, billing }));
   app.use('/api', createRemindersRouter({ store, scheduler, billing }));
@@ -181,6 +183,9 @@ export async function createApp(customStore?: IMemoryStore) {
   // Serve Production Console & Mobile API Client UI
   const publicDir = path.resolve(process.cwd(), 'public');
   app.use(express.static(publicDir));
+  app.get('/admin', (_req, res) => {
+    res.sendFile(path.join(publicDir, 'admin.html'));
+  });
   app.get('/privacy', (_req, res) => {
     res.sendFile(path.join(publicDir, 'privacy.html'));
   });

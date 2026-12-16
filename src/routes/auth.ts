@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { IMemoryStore } from '../db/store.js';
 import { SemanticMemoryCache } from '../cache/memoryCache.js';
+import { isAdminEmail } from '../config.js';
 import { requireAuth, signAccessToken } from '../middleware/auth.js';
 import { isValidTimezone } from '../reminders/timezone.js';
 
@@ -74,6 +75,7 @@ export function createAuthRouter(deps: {
       email,
       passwordHash,
       name: resolvedName,
+      role: isAdminEmail(email) ? 'admin' : 'user',
       bio,
       avatarColor: '#15803d',
       timezone: isValidTimezone(timezone) ? timezone.trim() : 'UTC',
@@ -105,7 +107,8 @@ export function createAuthRouter(deps: {
       userRecord.timezone = timezone.trim();
     }
 
-    const { passwordHash: _ph, ...user } = userRecord;
+    const { passwordHash: _ph, ...rawUser } = userRecord;
+    const user = isAdminEmail(rawUser.email) ? { ...rawUser, role: 'admin' as const } : rawUser;
     const token = signAccessToken(user);
     return res.json({ token, user });
   });

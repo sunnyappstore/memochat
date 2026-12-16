@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import jwt, { SignOptions } from 'jsonwebtoken';
-import { config } from '../config.js';
+import { config, isAdminEmail } from '../config.js';
 import { UserProfile, UserRole } from '../types/index.js';
 
 export interface AuthPayload {
@@ -75,6 +75,21 @@ export function requireTenantAccess(req: Request, res: Response, next: NextFunct
     res.status(403).json({
       error: 'Forbidden: cross-tenant access denied',
       code: 'FORBIDDEN_TENANT',
+    });
+    return;
+  }
+  next();
+}
+
+export function requireAdmin(req: Request, res: Response, next: NextFunction): void {
+  if (!req.authUser) {
+    res.status(401).json({ error: 'Authentication required', code: 'UNAUTHORIZED' });
+    return;
+  }
+  if (req.authUser.role !== 'admin' && !isAdminEmail(req.authUser.email)) {
+    res.status(403).json({
+      error: 'Forbidden: admin access required',
+      code: 'FORBIDDEN_ADMIN',
     });
     return;
   }
