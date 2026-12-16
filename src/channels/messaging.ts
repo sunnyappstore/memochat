@@ -12,7 +12,7 @@ import { buildChatMessages } from '../memory/promptBuilder.js';
 import { MemoryRetrievalService } from '../memory/retrieval.js';
 import { AsyncMemoryWorker } from '../memory/worker.js';
 import { ReminderSchedulerService } from '../reminders/scheduler.js';
-import { isValidTimezone, resolveTimezone } from '../reminders/timezone.js';
+import { formatLocalTimeInTimezone, isValidTimezone, resolveTimezone } from '../reminders/timezone.js';
 import { computeFinanceSummary } from '../routes/finance.js';
 import { CloudflareR2VaultService } from '../storage/r2Vault.js';
 import { MediaAttachment, Reminder } from '../types/index.js';
@@ -487,6 +487,7 @@ export class UnifiedChannelOrchestrator {
 
     if (rawText === '/reminders') {
       const reminders = await store.listReminders(user.id, false);
+      const userTz = resolveTimezone(user.timezone);
       const replyText =
         reminders.length === 0
           ? 'No upcoming reminders. Send a text or voice note anytime to schedule one!'
@@ -495,7 +496,7 @@ export class UnifiedChannelOrchestrator {
               .slice(0, 10)
               .map(
                 (r, i) =>
-                  `${i + 1}. ${r.title} — ${r.dueAt} [${r.status}${r.recurrence !== 'none' ? `, ${r.recurrence}` : ''}]`
+                  `${i + 1}. ${r.title} — ${formatLocalTimeInTimezone(r.timezone || userTz, new Date(r.dueAt))} [${r.status}${r.recurrence !== 'none' ? `, ${r.recurrence}` : ''}]`
               )
               .join('\n');
       const delivered = await this.sendPlatformMessage(msg.platform, msg.externalId, replyText);

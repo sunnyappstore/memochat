@@ -102,7 +102,17 @@ export class ReminderSchedulerService {
   }
 
   startLocalPoller(intervalMs = 15_000): void {
-    if (this.mode !== 'local-timer' || this.localTimer || process.env.NODE_ENV === 'test') return;
+    // Never run background setInterval on serverless runtimes (e.g. Vercel):
+    // Vercel freezes containers between HTTP requests, which can mark reminders 'sent'
+    // in Postgres and freeze the Telegram/WhatsApp fetch() mid-flight.
+    if (
+      process.env.VERCEL ||
+      this.mode !== 'local-timer' ||
+      this.localTimer ||
+      process.env.NODE_ENV === 'test'
+    ) {
+      return;
+    }
     this.localTimer = setInterval(() => {
       void this.processDueNow().catch((err) => {
         console.error('[ReminderScheduler] Local poll error:', err);
