@@ -174,7 +174,7 @@ export async function createApp(customStore?: IMemoryStore) {
   app.use('/api', createCalendarRouter({ store, calendar: googleCalendar }));
   app.use('/api', createFinanceRouter({ store }));
   app.use('/api', createQuizRouter({ store, quizService }));
-  app.use('/api', createWebhooksRouter({ store, orchestrator, telegram, whatsapp }));
+  app.use('/api', createWebhooksRouter({ store, orchestrator, telegram, whatsapp, cache }));
 
   // Serve Production Console & Mobile API Client UI
   const publicDir = path.resolve(process.cwd(), 'public');

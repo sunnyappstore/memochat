@@ -126,6 +126,7 @@ export interface IMemoryStore {
   getUserByEmail(email: string): Promise<UserRecord | null>;
   listUsers(): Promise<UserProfile[]>;
   purgeUserData(userId: string): Promise<boolean>;
+  mergeUserData(sourceUserId: string, targetUserId: string): Promise<void>;
 
   // Conversations & Messages
   listConversations(userId: string): Promise<Conversation[]>;

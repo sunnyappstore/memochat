@@ -1,5 +1,6 @@
 import { Router, Request } from 'express';
 import { z } from 'zod';
+import { SemanticMemoryCache } from '../cache/memoryCache.js';
 import {
   TelegramClient,
   UnifiedChannelOrchestrator,
@@ -22,9 +23,10 @@ export function createWebhooksRouter(deps: {
   orchestrator: UnifiedChannelOrchestrator;
   telegram: TelegramClient;
   whatsapp: WhatsAppClient;
+  cache?: SemanticMemoryCache;
 }) {
   const api = Router();
-  const { store, orchestrator, telegram, whatsapp } = deps;
+  const { store, orchestrator, telegram, whatsapp, cache } = deps;
 
   // Multi-platform channel linking (sync WhatsApp & Telegram to one MemoKernel user)
   api.get('/users/:userId/channels', requireAuth, requireTenantAccess, async (req, res) => {
@@ -37,13 +39,28 @@ export function createWebhooksRouter(deps: {
     if (!parsed.success) {
       return res.status(400).json({ error: 'Invalid channel link payload', details: parsed.error.flatten() });
     }
+    const targetUserId = req.params.userId;
+    const { platform, externalId, displayName } = parsed.data;
+
+    // Auto-merge any earlier synthetic channel-only account (e.g. user chatted on Telegram before linking on web)
+    const safeId = externalId.replace(/[^a-zA-Z0-9_-]/g, '');
+    const syntheticEmail = `${platform}_${safeId}@channels.memokernel.local`;
+    const syntheticUser = await store.getUserByEmail(syntheticEmail);
+    let mergedFromUserId: string | null = null;
+    if (syntheticUser && syntheticUser.id !== targetUserId) {
+      await store.mergeUserData(syntheticUser.id, targetUserId);
+      mergedFromUserId = syntheticUser.id;
+      await cache?.invalidateUser(targetUserId);
+      await cache?.invalidateUser(syntheticUser.id);
+    }
+
     const link = await store.upsertChannelLink({
-      userId: req.params.userId,
-      platform: parsed.data.platform,
-      externalId: parsed.data.externalId,
-      displayName: parsed.data.displayName,
+      userId: targetUserId,
+      platform,
+      externalId,
+      displayName,
     });
-    return res.status(201).json({ channel: link });
+    return res.status(201).json({ channel: link, mergedFromUserId });
   });
 
   // Telegram Bot Webhook

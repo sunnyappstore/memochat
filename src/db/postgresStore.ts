@@ -1026,4 +1026,72 @@ export class PostgresPgVectorStore implements IMemoryStore {
     );
     return rows[0] ? this.mapQuizRow(rows[0]) : null;
   }
+
+  async mergeUserData(sourceUserId: string, targetUserId: string): Promise<void> {
+    if (!sourceUserId || !targetUserId || sourceUserId === targetUserId) return;
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('UPDATE conversations SET user_id = $1 WHERE user_id = $2', [
+        targetUserId,
+        sourceUserId,
+      ]);
+      await client.query('UPDATE messages SET user_id = $1 WHERE user_id = $2', [
+        targetUserId,
+        sourceUserId,
+      ]);
+      await client.query('UPDATE user_memories SET user_id = $1 WHERE user_id = $2', [
+        targetUserId,
+        sourceUserId,
+      ]);
+      // Avoid unique constraint collisions on active entity triplets before moving
+      await client.query(
+        `DELETE FROM memory_entities src
+         USING memory_entities tgt
+         WHERE src.user_id = $2
+           AND tgt.user_id = $1
+           AND src.valid_until IS NULL
+           AND tgt.valid_until IS NULL
+           AND LOWER(src.subject) = LOWER(tgt.subject)
+           AND LOWER(src.predicate) = LOWER(tgt.predicate)
+           AND LOWER(src.object) = LOWER(tgt.object)`,
+        [targetUserId, sourceUserId]
+      );
+      await client.query('UPDATE memory_entities SET user_id = $1 WHERE user_id = $2', [
+        targetUserId,
+        sourceUserId,
+      ]);
+      await client.query('UPDATE memory_audit_logs SET user_id = $1 WHERE user_id = $2', [
+        targetUserId,
+        sourceUserId,
+      ]);
+      await client.query('UPDATE user_reminders SET user_id = $1 WHERE user_id = $2', [
+        targetUserId,
+        sourceUserId,
+      ]);
+      await client.query('UPDATE user_files SET user_id = $1 WHERE user_id = $2', [
+        targetUserId,
+        sourceUserId,
+      ]);
+      await client.query('UPDATE user_transactions SET user_id = $1 WHERE user_id = $2', [
+        targetUserId,
+        sourceUserId,
+      ]);
+      await client.query('UPDATE user_quizzes SET user_id = $1 WHERE user_id = $2', [
+        targetUserId,
+        sourceUserId,
+      ]);
+      await client.query('UPDATE channel_links SET user_id = $1 WHERE user_id = $2', [
+        targetUserId,
+        sourceUserId,
+      ]);
+      await client.query('DELETE FROM users WHERE id = $1', [sourceUserId]);
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
 }

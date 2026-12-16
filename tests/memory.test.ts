@@ -882,4 +882,39 @@ describe('Enterprise Persistent Memory Engine', () => {
     const vaultAllowed = await billing.checkQuota(user.id, 'vault', 26 * 1024 * 1024);
     expect(vaultAllowed.allowed).toBe(true);
   });
+
+  it('merges synthetic channel-only user data into linked web user', async () => {
+    const store = new LocalJsonVectorStore(null);
+    await store.init();
+    const webUser = await store.createUser({
+      email: 'web@example.com',
+      passwordHash: 'hash',
+      name: 'Web User',
+    });
+    const tgUser = await store.createUser({
+      email: 'telegram_12345@channels.memokernel.local',
+      passwordHash: 'hash',
+      name: 'Telegram User',
+    });
+    const conv = await store.createConversation(tgUser.id, 'Telegram Chat');
+    await store.addMessage({
+      conversationId: conv.id,
+      userId: tgUser.id,
+      role: 'user',
+      content: 'I live in Berlin',
+    });
+    await store.createMemory({
+      userId: tgUser.id,
+      category: 'fact',
+      content: 'User lives in Berlin',
+      embedding: await testEmbedder.embed('User lives in Berlin'),
+      importance: 0.9,
+    });
+
+    await store.mergeUserData(tgUser.id, webUser.id);
+
+    expect(await store.getUser(tgUser.id)).toBeNull();
+    expect((await store.listMemories(webUser.id)).length).toBe(1);
+    expect((await store.listConversations(webUser.id)).length).toBe(1);
+  });
 });

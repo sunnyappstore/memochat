@@ -742,4 +742,20 @@ export class LocalJsonVectorStore implements IMemoryStore {
     await this.persist();
     return quiz;
   }
+
+  async mergeUserData(sourceUserId: string, targetUserId: string): Promise<void> {
+    if (!sourceUserId || !targetUserId || sourceUserId === targetUserId) return;
+    for (const c of this.data.conversations) if (c.userId === sourceUserId) c.userId = targetUserId;
+    for (const m of this.data.messages) if (m.userId === sourceUserId) m.userId = targetUserId;
+    for (const mem of this.data.memories) if (mem.userId === sourceUserId) mem.userId = targetUserId;
+    for (const ent of this.data.entities) if (ent.userId === sourceUserId) ent.userId = targetUserId;
+    for (const log of this.data.auditLogs) if (log.userId === sourceUserId) log.userId = targetUserId;
+    for (const rem of this.data.reminders) if (rem.userId === sourceUserId) rem.userId = targetUserId;
+    for (const f of this.data.files) if (f.userId === sourceUserId) f.userId = targetUserId;
+    for (const tx of this.data.transactions) if (tx.userId === sourceUserId) tx.userId = targetUserId;
+    for (const q of this.data.quizzes) if (q.userId === sourceUserId) q.userId = targetUserId;
+    for (const link of this.data.channelLinks) if (link.userId === sourceUserId) link.userId = targetUserId;
+    this.data.users = this.data.users.filter((u) => u.id !== sourceUserId);
+    await this.persist();
+  }
 }
