@@ -68,6 +68,13 @@ abstract final class AppTheme {
           textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
         ),
       ),
+      chipTheme: ChipThemeData(
+        backgroundColor: AppColors.lightSurface,
+        selectedColor: AppColors.emeraldPrimary,
+        checkmarkColor: Colors.white,
+        side: const BorderSide(color: AppColors.lightBorder),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.lightSurface,
         indicatorColor: AppColors.emeraldSoft,
@@ -133,6 +140,7 @@ abstract final class AppTheme {
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.darkInput,
         selectedColor: AppColors.emeraldPrimary,
+        checkmarkColor: Colors.white,
         disabledColor: AppColors.darkSurface,
         labelStyle: const TextStyle(
           color: AppColors.darkInkPrimary,

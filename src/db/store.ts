@@ -221,6 +221,7 @@ export interface IMemoryStore {
   upsertChannelLink(input: UpsertChannelLinkInput): Promise<ChannelLink>;
   getChannelLink(platform: 'telegram' | 'whatsapp', externalId: string): Promise<ChannelLink | null>;
   listChannelLinks(userId: string): Promise<ChannelLink[]>;
+  deleteChannelLinksByPlatform(userId: string, platform: 'telegram' | 'whatsapp'): Promise<number>;
 
   // Cloudflare R2 / Original File Vault
   createStoredFile(input: CreateStoredFileInput): Promise<StoredFile>;

@@ -52,6 +52,8 @@ abstract final class ApiEndpoints {
   static String linkChannel(String userId) => '/api/users/$userId/channels/link';
   static String telegramConnectLink(String userId) =>
       '/api/users/$userId/channels/telegram/connect-link';
+  static String disconnectChannel(String userId, String platform) =>
+      '/api/users/$userId/channels/$platform';
   static String calendarStatus(String userId) => '/api/users/$userId/calendar/status';
   static String calendarAuthUrl(String userId) => '/api/users/$userId/calendar/auth-url';
   static String calendarSync(String userId) => '/api/users/$userId/calendar/sync';

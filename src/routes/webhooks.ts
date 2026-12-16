@@ -35,6 +35,21 @@ export function createWebhooksRouter(deps: {
     res.json({ channels });
   });
 
+  api.delete(
+    '/users/:userId/channels/:platform',
+    requireAuth,
+    requireTenantAccess,
+    async (req, res) => {
+      const platform = req.params.platform;
+      if (platform !== 'telegram' && platform !== 'whatsapp') {
+        return res.status(400).json({ error: 'Unsupported platform' });
+      }
+      const removed = await store.deleteChannelLinksByPlatform(req.params.userId, platform);
+      await cache?.invalidateUser(req.params.userId);
+      return res.json({ disconnected: true, removed });
+    }
+  );
+
   api.post('/users/:userId/channels/link', requireAuth, requireTenantAccess, async (req, res) => {
     const parsed = LinkChannelSchema.safeParse(req.body);
     if (!parsed.success) {

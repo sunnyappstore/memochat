@@ -818,6 +818,12 @@ export class PostgresPgVectorStore implements IMemoryStore {
   }
 
   async upsertChannelLink(input: UpsertChannelLinkInput): Promise<ChannelLink> {
+    const extId = input.externalId.trim();
+    // Enforce max 1 linked account per platform per user
+    await this.pool.query(
+      'DELETE FROM channel_links WHERE user_id = $1 AND platform = $2 AND external_id <> $3',
+      [input.userId, input.platform, extId]
+    );
     const { rows } = await this.pool.query(
       `INSERT INTO channel_links (user_id, platform, external_id, display_name)
        VALUES ($1, $2, $3, $4)
@@ -826,7 +832,7 @@ export class PostgresPgVectorStore implements IMemoryStore {
                      display_name = COALESCE(NULLIF(EXCLUDED.display_name, ''), channel_links.display_name),
                      updated_at = NOW()
        RETURNING *`,
-      [input.userId, input.platform, input.externalId.trim(), input.displayName ?? '']
+      [input.userId, input.platform, extId, input.displayName ?? '']
     );
     const r = rows[0];
     return {
@@ -875,6 +881,17 @@ export class PostgresPgVectorStore implements IMemoryStore {
       createdAt: new Date(r.created_at).toISOString(),
       updatedAt: new Date(r.updated_at).toISOString(),
     }));
+  }
+
+  async deleteChannelLinksByPlatform(
+    userId: string,
+    platform: 'telegram' | 'whatsapp'
+  ): Promise<number> {
+    const res = await this.pool.query(
+      'DELETE FROM channel_links WHERE user_id = $1 AND platform = $2',
+      [userId, platform]
+    );
+    return res.rowCount ?? 0;
   }
 
   private mapFileRow(r: Record<string, unknown>): StoredFile {

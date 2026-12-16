@@ -5,6 +5,7 @@ import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/responsive.dart';
 import '../../../../shared/widgets/app_bottom_sheet.dart';
+import '../../../../shared/widgets/app_tab_header.dart';
 import '../../../../shared/widgets/state_views.dart';
 import '../bloc/reminder_bloc.dart';
 
@@ -202,21 +203,11 @@ class _RemindersPageState extends State<RemindersPage> {
     final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
 
     return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 16,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              context.l10n('rem_title'),
-              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-            ),
-            Text(
-              context.l10n('rem_subtitle'),
-              style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
-            ),
-          ],
-        ),
+      appBar: AppTabAppBar(
+        title: context.l10n('rem_title'),
+        subtitle: context.l10n('rem_subtitle'),
+        leadingIcon: Icons.notifications_active_rounded,
+        accentColor: AppColors.goldText(isDark),
       ),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'reminders_add_fab',
@@ -302,6 +293,7 @@ class _RemindersPageState extends State<RemindersPage> {
                                 ),
                                 selected: _statusFilter == val,
                                 selectedColor: AppColors.emeraldPrimary,
+                                checkmarkColor: Colors.white,
                                 visualDensity: VisualDensity.compact,
                                 onSelected: (_) => setState(() => _statusFilter = val),
                               ),

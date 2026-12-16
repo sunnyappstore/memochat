@@ -63,6 +63,18 @@ class HubRepositoryImpl implements HubRepository {
   }
 
   @override
+  Future<ApiResult<void>> disconnectChannel(String userId, String platform) async {
+    try {
+      await _dioClient.delete(ApiEndpoints.disconnectChannel(userId, platform));
+      return const ApiSuccess<void>(null);
+    } on ApiException catch (e) {
+      return ApiFailure(e);
+    } catch (e) {
+      return ApiFailure(UnknownNetworkException(message: e.toString()));
+    }
+  }
+
+  @override
   Future<ApiResult<String>> getCalendarAuthUrl(String userId) async {
     try {
       final data = await _dioClient.get(ApiEndpoints.calendarAuthUrl(userId));

@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/config/app_branding.dart';
-import '../../../../core/constants/app_assets.dart';
 import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/responsive.dart';
 import '../../../../shared/bloc/theme_cubit.dart';
+import '../../../../shared/widgets/app_tab_header.dart';
 import '../../../../shared/widgets/language_picker_sheet.dart';
 import '../../../auth/data/models/user_model.dart';
 import '../../../chat/presentation/bloc/chat_bloc.dart';
@@ -136,95 +136,23 @@ class HomeDashboardPage extends StatelessWidget {
     ];
 
     return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 16,
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(2),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(11),
-                gradient: LinearGradient(
-                  colors: [
-                    AppColors.emeraldPrimary.withValues(alpha: 0.4),
-                    AppColors.goldLight.withValues(alpha: 0.4),
-                  ],
-                ),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(9),
-                child: Image.asset(AppAssets.logo, width: 32, height: 32, fit: BoxFit.cover),
-              ),
-            ),
-            const SizedBox(width: 11),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    AppBranding.appName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-                  ),
-                  Row(
-                    children: [
-                      Container(
-                        width: 6.5,
-                        height: 6.5,
-                        decoration: const BoxDecoration(
-                          color: AppColors.emeraldLight,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 5),
-                      Flexible(
-                        child: Text(
-                          AppBranding.appTagline,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            fontSize: 11,
-                            color: inkMuted,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+      appBar: AppTabAppBar(
+        title: AppBranding.appName,
+        subtitle: AppBranding.appTagline,
+        showBrandLogo: true,
+        showLiveDot: true,
         actions: [
-          Material(
-            color: surface,
-            shape: CircleBorder(side: BorderSide(color: border)),
-            child: IconButton(
-              onPressed: () => showLanguagePickerSheet(context),
-              icon: const Icon(Icons.translate_rounded, size: 19),
-              tooltip: context.l10n('hub_language'),
-              constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
-              padding: EdgeInsets.zero,
-            ),
+          AppBarCircleAction(
+            icon: Icons.translate_rounded,
+            tooltip: context.l10n('hub_language'),
+            onTap: () => showLanguagePickerSheet(context),
           ),
-          const SizedBox(width: 6),
-          Material(
-            color: surface,
-            shape: CircleBorder(side: BorderSide(color: border)),
-            child: IconButton(
-              onPressed: () => context.read<ThemeCubit>().toggleTheme(),
-              icon: Icon(
-                isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                size: 19,
-              ),
-              tooltip: 'Toggle Theme',
-              constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
-              padding: EdgeInsets.zero,
-            ),
+          const SizedBox(width: 8),
+          AppBarCircleAction(
+            icon: isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+            tooltip: 'Toggle Theme',
+            onTap: () => context.read<ThemeCubit>().toggleTheme(),
           ),
-          const SizedBox(width: 12),
         ],
       ),
       body: RefreshIndicator(

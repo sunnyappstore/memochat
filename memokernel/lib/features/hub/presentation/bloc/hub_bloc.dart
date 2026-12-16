@@ -24,6 +24,13 @@ final class HubTelegramOneClickRequested extends HubEvent {
   List<Object?> get props => [userId];
 }
 
+final class HubTelegramDisconnectRequested extends HubEvent {
+  final String userId;
+  const HubTelegramDisconnectRequested(this.userId);
+  @override
+  List<Object?> get props => [userId];
+}
+
 final class HubCalendarConnectRequested extends HubEvent {
   final String userId;
   const HubCalendarConnectRequested(this.userId);
@@ -154,6 +161,7 @@ class HubBloc extends Bloc<HubEvent, HubState> {
   HubBloc(this._repository, this._revenueCat) : super(const HubState()) {
     on<HubLoadRequested>(_onLoad);
     on<HubTelegramOneClickRequested>(_onTelegramConnect);
+    on<HubTelegramDisconnectRequested>(_onTelegramDisconnect);
     on<HubCalendarConnectRequested>(_onCalendarConnect);
     on<HubCalendarSyncRequested>(_onCalendarSync);
     on<HubCalendarDisconnectRequested>(_onCalendarDisconnect);
@@ -186,6 +194,21 @@ class HubBloc extends Bloc<HubEvent, HubState> {
         infoMessage: 'Opening Telegram — tap START to sync!',
       )),
       failure: (err) => emit(state.copyWith(errorMessage: err.message)),
+    );
+  }
+
+  Future<void> _onTelegramDisconnect(
+    HubTelegramDisconnectRequested event,
+    Emitter<HubState> emit,
+  ) async {
+    emit(state.copyWith(clearError: true, clearInfo: true, clearLaunchUrl: true));
+    final res = await _repository.disconnectChannel(event.userId, 'telegram');
+    await res.when(
+      success: (_) async {
+        emit(state.copyWith(infoMessage: 'Telegram disconnected'));
+        add(HubLoadRequested(event.userId));
+      },
+      failure: (err) async => emit(state.copyWith(errorMessage: err.message)),
     );
   }
 

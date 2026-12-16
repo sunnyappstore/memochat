@@ -605,6 +605,10 @@ export class LocalJsonVectorStore implements IMemoryStore {
   async upsertChannelLink(input: UpsertChannelLinkInput): Promise<ChannelLink> {
     const now = new Date().toISOString();
     const extId = input.externalId.trim();
+    // Enforce max 1 linked account per platform per user
+    this.data.channelLinks = this.data.channelLinks.filter(
+      (c) => !(c.userId === input.userId && c.platform === input.platform && c.externalId !== extId)
+    );
     const existing = this.data.channelLinks.find(
       (c) => c.platform === input.platform && c.externalId === extId
     );
@@ -641,6 +645,19 @@ export class LocalJsonVectorStore implements IMemoryStore {
 
   async listChannelLinks(userId: string): Promise<ChannelLink[]> {
     return this.data.channelLinks.filter((c) => c.userId === userId);
+  }
+
+  async deleteChannelLinksByPlatform(
+    userId: string,
+    platform: 'telegram' | 'whatsapp'
+  ): Promise<number> {
+    const before = this.data.channelLinks.length;
+    this.data.channelLinks = this.data.channelLinks.filter(
+      (c) => !(c.userId === userId && c.platform === platform)
+    );
+    const removed = before - this.data.channelLinks.length;
+    if (removed > 0) await this.persist();
+    return removed;
   }
 
   async createStoredFile(input: CreateStoredFileInput): Promise<StoredFile> {

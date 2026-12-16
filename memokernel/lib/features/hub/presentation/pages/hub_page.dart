@@ -4,9 +4,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/config/app_branding.dart';
 import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/responsive.dart';
 import '../../../../shared/widgets/app_bottom_sheet.dart';
+import '../../../../shared/widgets/app_tab_header.dart';
 import '../../../../shared/widgets/state_views.dart';
 import '../../../auth/data/models/user_model.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
@@ -116,34 +116,17 @@ class HubPage extends StatelessWidget {
     final inkMuted = isDark ? AppColors.darkInkMuted : AppColors.lightInkMuted;
 
     return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 16,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              context.l10n('hub_title'),
-              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-            ),
-            Text(
-              context.l10n('hub_subtitle'),
-              style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
-            ),
-          ],
-        ),
+      appBar: AppTabAppBar(
+        title: context.l10n('hub_title'),
+        subtitle: context.l10n('hub_subtitle'),
+        leadingIcon: Icons.grid_view_rounded,
+        accentColor: AppColors.infoText(isDark),
         actions: [
-          Material(
-            color: surface,
-            shape: CircleBorder(side: BorderSide(color: border)),
-            child: IconButton(
-              onPressed: () => _openProfilePage(context),
-              icon: const Icon(Icons.person_outline_rounded, size: 20),
-              tooltip: 'Profile',
-              constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
-              padding: EdgeInsets.zero,
-            ),
+          AppBarCircleAction(
+            icon: Icons.person_outline_rounded,
+            tooltip: context.l10n('profile_title'),
+            onTap: () => _openProfilePage(context),
           ),
-          const SizedBox(width: 12),
         ],
       ),
       body: BlocListener<AuthBloc, AuthState>(
@@ -397,108 +380,109 @@ class HubPage extends StatelessWidget {
                     ),
                   ),
 
-                  // Telegram 1-Click Card
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: surface,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: border),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+                  // Telegram 1-Click Card (Single Account Link per User)
+                  Builder(
+                    builder: (context) {
+                      final tgLinks = state.overview.channels
+                          .where((c) => c.platform.toLowerCase() == 'telegram')
+                          .toList();
+                      final tgLink = tgLinks.isNotEmpty ? tgLinks.first : null;
+                      final tgConnected = tgLink != null;
+                      final tgLabel = (tgLink != null && tgLink.displayName.trim().isNotEmpty)
+                          ? tgLink.displayName.trim()
+                          : 'Telegram Account';
+
+                      return Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: surface,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: border),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Container(
-                              padding: const EdgeInsets.all(9),
-                              decoration: BoxDecoration(
-                                color: AppColors.info.withValues(alpha: 0.13),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: const Icon(
-                                Icons.send_rounded,
-                                color: AppColors.info,
-                                size: 19,
-                              ),
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(9),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.infoText(isDark).withValues(alpha: 0.13),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Icon(
+                                    Icons.send_rounded,
+                                    color: AppColors.infoText(isDark),
+                                    size: 19,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Telegram Sync',
+                                        style: theme.textTheme.titleMedium?.copyWith(
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      Text(
+                                        tgConnected
+                                            ? 'Live sync active · $tgLabel'
+                                            : 'Sync chats, voice notes & instant reminders',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodySmall,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                _StatusPill(
+                                  connected: tgConnected,
+                                  label: tgConnected ? 'Connected' : 'Not Linked',
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                            const SizedBox(height: 12),
+                            if (!tgConnected)
+                              SizedBox(
+                                width: double.infinity,
+                                child: FilledButton.icon(
+                                  onPressed: () => context
+                                      .read<HubBloc>()
+                                      .add(HubTelegramOneClickRequested(user.id)),
+                                  icon: const Icon(Icons.bolt_rounded, size: 18),
+                                  label: Text(context.l10n('hub_connect_telegram')),
+                                ),
+                              )
+                            else
+                              Row(
                                 children: [
-                                  Text(
-                                    'Telegram Bot Sync',
-                                    style: theme.textTheme.titleMedium?.copyWith(
-                                      fontWeight: FontWeight.w700,
+                                  Expanded(
+                                    child: FilledButton.icon(
+                                      onPressed: () => _launchExternal(
+                                        context,
+                                        'https://t.me/${AppBranding.telegramBotUsername}',
+                                      ),
+                                      icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                                      label: const Text('Open Telegram'),
                                     ),
                                   ),
-                                  Text(
-                                    '@${AppBranding.telegramBotUsername}',
-                                    style: theme.textTheme.bodySmall,
+                                  const SizedBox(width: 8),
+                                  OutlinedButton(
+                                    onPressed: () => context
+                                        .read<HubBloc>()
+                                        .add(HubTelegramDisconnectRequested(user.id)),
+                                    child: Text(context.l10n('hub_disconnect')),
                                   ),
                                 ],
                               ),
-                            ),
-                            _StatusPill(
-                              connected: state.overview.channels.isNotEmpty,
-                              label: state.overview.channels.isNotEmpty
-                                  ? '${state.overview.channels.length} Linked'
-                                  : 'Not Linked',
-                            ),
                           ],
                         ),
-                        const SizedBox(height: 12),
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton.icon(
-                            onPressed: () => context
-                                .read<HubBloc>()
-                                .add(HubTelegramOneClickRequested(user.id)),
-                            icon: const Icon(Icons.bolt_rounded, size: 18),
-                            label: Text(context.l10n('hub_connect_telegram')),
-                          ),
-                        ),
-                        if (state.overview.channels.isNotEmpty) ...[
-                          const SizedBox(height: 10),
-                          ...state.overview.channels.map(
-                            (c) => Container(
-                              margin: const EdgeInsets.only(top: 6),
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                              decoration: BoxDecoration(
-                                color: isDark ? AppColors.darkInput : const Color(0xFFF6F3EB),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Row(
-                                children: [
-                                  const Icon(
-                                    Icons.check_circle_rounded,
-                                    size: 15,
-                                    color: AppColors.emeraldPrimary,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    c.platform.toUpperCase(),
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 11.5,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      c.externalId,
-                                      style: AppTypography.mono(fontSize: 11.5),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
+                      );
+                    },
                   ),
                   const SizedBox(height: 12),
 

@@ -5,6 +5,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/responsive.dart';
 import '../../../../shared/widgets/app_bottom_sheet.dart';
+import '../../../../shared/widgets/app_tab_header.dart';
 import '../../../../shared/widgets/state_views.dart';
 import '../bloc/memory_bloc.dart';
 
@@ -123,21 +124,11 @@ class _MemoriesPageState extends State<MemoriesPage> {
     final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 16,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              context.l10n('mem_title'),
-              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-            ),
-            Text(
-              context.l10n('mem_subtitle'),
-              style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
-            ),
-          ],
-        ),
+      appBar: AppTabAppBar(
+        title: context.l10n('mem_title'),
+        subtitle: context.l10n('mem_subtitle'),
+        leadingIcon: Icons.psychology_rounded,
+        accentColor: AppColors.emeraldText(isDark),
       ),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'memories_add_fab',
@@ -235,6 +226,7 @@ class _MemoriesPageState extends State<MemoriesPage> {
                         ),
                         selected: selected,
                         selectedColor: AppColors.emeraldPrimary,
+                        checkmarkColor: Colors.white,
                         visualDensity: VisualDensity.compact,
                         onSelected: (_) => setState(() => _selectedCategory = cat),
                       );
