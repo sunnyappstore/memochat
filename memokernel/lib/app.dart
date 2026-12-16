@@ -10,9 +10,25 @@ import 'features/auth/presentation/pages/auth_page.dart';
 import 'shared/bloc/locale_cubit.dart';
 import 'shared/bloc/theme_cubit.dart';
 import 'shared/widgets/app_shell_page.dart';
+import 'shared/widgets/splash_page.dart';
 
-class MemoKernelApp extends StatelessWidget {
+class MemoKernelApp extends StatefulWidget {
   const MemoKernelApp({super.key});
+
+  @override
+  State<MemoKernelApp> createState() => _MemoKernelAppState();
+}
+
+class _MemoKernelAppState extends State<MemoKernelApp> {
+  bool _minSplashDone = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(const Duration(milliseconds: 1200), () {
+      if (mounted) setState(() => _minSplashDone = true);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -43,13 +59,21 @@ class MemoKernelApp extends StatelessWidget {
                 ],
                 home: BlocBuilder<AuthBloc, AuthState>(
                   builder: (context, state) {
-                    return switch (state) {
-                      AuthInitial() => const Scaffold(
-                          body: Center(child: CircularProgressIndicator()),
-                        ),
-                      AuthAuthenticated(:final user) => AppShellPage(user: user),
-                      AuthLoading() || AuthUnauthenticated() => const AuthPage(),
-                    };
+                    final Widget target = (!_minSplashDone || state is AuthInitial)
+                        ? const SplashPage(key: ValueKey('splash'))
+                        : switch (state) {
+                            AuthAuthenticated(:final user) =>
+                              AppShellPage(key: const ValueKey('shell'), user: user),
+                            AuthInitial() => const SplashPage(key: ValueKey('splash')),
+                            AuthLoading() || AuthUnauthenticated() =>
+                              const AuthPage(key: ValueKey('auth')),
+                          };
+                    return AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 350),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      child: target,
+                    );
                   },
                 ),
               );

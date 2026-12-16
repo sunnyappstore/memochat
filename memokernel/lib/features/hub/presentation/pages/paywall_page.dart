@@ -634,13 +634,14 @@ class _PaywallPageState extends State<PaywallPage> {
 
                           const SizedBox(height: 12),
 
-                          // Cancel Anytime + Restore + Legal
+                          // Auto-Renewal Disclosure + Restore + Legal (Google Play Subscriptions Policy)
                           Text(
-                            'Cancel anytime in Google Play or App Store settings.',
+                            'Subscription automatically renews unless cancelled at least 24 hours before the end of the current period. Cancel anytime in Google Play or App Store settings.',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: inkMuted,
                               fontSize: 11.5,
+                              height: 1.4,
                             ),
                           ),
                           const SizedBox(height: 10),
