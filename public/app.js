@@ -79,6 +79,14 @@ function setAuthMode(mode) {
   $('authError').classList.add('hidden');
 }
 
+function getBrowserTimezone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  } catch {
+    return 'UTC';
+  }
+}
+
 async function handleAuthSubmit(e) {
   e.preventDefault();
   const errEl = $('authError');
@@ -89,8 +97,12 @@ async function handleAuthSubmit(e) {
   const name = $('authName').value.trim();
 
   try {
+    const timezone = getBrowserTimezone();
     const endpoint = state.authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
-    const payload = state.authMode === 'register' ? { email, password, name } : { email, password };
+    const payload =
+      state.authMode === 'register'
+        ? { email, password, name, timezone }
+        : { email, password, timezone };
     const data = await apiFetch(endpoint, { method: 'POST', body: JSON.stringify(payload) });
 
     state.token = data.token;
@@ -110,6 +122,18 @@ async function enterWorkspace() {
   $('userName').textContent = state.user.name;
   $('userEmail').textContent = state.user.email;
   $('userAvatar').textContent = (state.user.name || 'U').slice(0, 1).toUpperCase();
+
+  const browserTz = getBrowserTimezone();
+  if (browserTz && state.user.timezone !== browserTz) {
+    apiFetch('/api/auth/me/timezone', {
+      method: 'PATCH',
+      body: JSON.stringify({ timezone: browserTz }),
+    })
+      .then(() => {
+        state.user.timezone = browserTz;
+      })
+      .catch(() => undefined);
+  }
 
   await Promise.all([
     loadHealth(),
@@ -265,6 +289,7 @@ async function handleChatSubmit(e) {
         attachments: attachment ? [attachment] : [],
         provider: state.provider,
         stream: true,
+        timezone: getBrowserTimezone(),
       }),
     });
 
@@ -971,6 +996,7 @@ $('addReminderForm').addEventListener('submit', async (e) => {
       body: JSON.stringify({
         title,
         dueAt: new Date(dueLocal).toISOString(),
+        timezone: getBrowserTimezone(),
         recurrence: $('remRecurrence').value,
       }),
     });

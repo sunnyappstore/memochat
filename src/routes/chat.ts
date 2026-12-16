@@ -11,6 +11,7 @@ import { buildChatMessages } from '../memory/promptBuilder.js';
 import { MemoryRetrievalService } from '../memory/retrieval.js';
 import { AsyncMemoryWorker } from '../memory/worker.js';
 import { requireAuth, requireTenantAccess } from '../middleware/auth.js';
+import { isValidTimezone, resolveTimezone } from '../reminders/timezone.js';
 import { CloudflareR2VaultService } from '../storage/r2Vault.js';
 
 const AttachmentSchema = z.object({
@@ -27,6 +28,7 @@ const ChatRequestSchema = z
     attachments: z.array(AttachmentSchema).max(3).optional().default([]),
     provider: z.enum(['gemini', 'self-hosted']).default('gemini'),
     stream: z.boolean().default(true),
+    timezone: z.string().max(64).optional(),
   })
   .refine((d) => d.message.trim().length > 0 || d.attachments.length > 0, {
     message: 'Either message text or at least one attachment is required',
@@ -100,10 +102,15 @@ export function createChatRouter(deps: {
     }
 
     const userId = req.authUser!.sub;
-    const { attachments, provider, stream } = parsed.data;
+    const { attachments, provider, stream, timezone } = parsed.data;
     let message = parsed.data.message.trim();
     const user = await store.getUser(userId);
     if (!user) return res.status(404).json({ error: 'Authenticated user not found' });
+
+    const userTz = resolveTimezone(timezone, user.timezone);
+    if (isValidTimezone(timezone) && timezone.trim() !== user.timezone) {
+      await store.updateUserTimezone(userId, timezone.trim()).catch(() => undefined);
+    }
 
     if (attachments.length > 0) {
       if (!multimodal) {
@@ -170,6 +177,7 @@ export function createChatRouter(deps: {
       recentHistory,
       rollingSummary: conversation.rollingSummary,
       currentUserMessage: message,
+      timezone: userTz,
     });
 
     if (stream) {
@@ -214,6 +222,7 @@ export function createChatRouter(deps: {
           userMessage: message,
           assistantMessage: result.text,
           provider,
+          timezone: userTz,
         };
         if (process.env.VERCEL) {
           await worker.processImmediately(extractionJob);

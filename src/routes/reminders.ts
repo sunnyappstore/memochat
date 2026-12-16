@@ -114,7 +114,8 @@ export function createRemindersRouter(deps: {
       const xSecret = Array.isArray(req.headers['x-cron-secret'])
         ? req.headers['x-cron-secret'][0]
         : (req.headers['x-cron-secret'] ?? '');
-      const provided = bearer || String(xSecret).trim();
+      const qSecret = typeof req.query.secret === 'string' ? req.query.secret : '';
+      const provided = bearer || String(xSecret).trim() || qSecret.trim();
 
       const a = Buffer.from(provided);
       const b = Buffer.from(expected);

@@ -4,17 +4,24 @@ import { z } from 'zod';
 import { IMemoryStore } from '../db/store.js';
 import { SemanticMemoryCache } from '../cache/memoryCache.js';
 import { requireAuth, signAccessToken } from '../middleware/auth.js';
+import { isValidTimezone } from '../reminders/timezone.js';
 
 const RegisterSchema = z.object({
   email: z.string().email().max(120),
   password: z.string().min(8).max(128),
   name: z.string().min(2).max(80),
   bio: z.string().max(240).optional().default(''),
+  timezone: z.string().max(64).optional(),
 });
 
 const LoginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
+  timezone: z.string().max(64).optional(),
+});
+
+const UpdateTimezoneSchema = z.object({
+  timezone: z.string().min(2).max(64),
 });
 
 export function createAuthRouter(deps: {
@@ -30,7 +37,7 @@ export function createAuthRouter(deps: {
       return res.status(400).json({ error: 'Invalid registration payload', details: parsed.error.flatten() });
     }
 
-    const { email, password, name, bio } = parsed.data;
+    const { email, password, name, bio, timezone } = parsed.data;
     const existing = await store.getUserByEmail(email);
     if (existing) {
       return res.status(409).json({ error: 'An account with this email already exists', code: 'EMAIL_EXISTS' });
@@ -43,6 +50,7 @@ export function createAuthRouter(deps: {
       name,
       bio,
       avatarColor: '#15803d',
+      timezone: isValidTimezone(timezone) ? timezone.trim() : 'UTC',
     });
 
     const token = signAccessToken(user);
@@ -55,7 +63,7 @@ export function createAuthRouter(deps: {
       return res.status(400).json({ error: 'Invalid login payload', details: parsed.error.flatten() });
     }
 
-    const { email, password } = parsed.data;
+    const { email, password, timezone } = parsed.data;
     const userRecord = await store.getUserByEmail(email);
     if (!userRecord || !userRecord.passwordHash) {
       return res.status(401).json({ error: 'Invalid email or password', code: 'INVALID_CREDENTIALS' });
@@ -64,6 +72,11 @@ export function createAuthRouter(deps: {
     const valid = await bcrypt.compare(password, userRecord.passwordHash);
     if (!valid) {
       return res.status(401).json({ error: 'Invalid email or password', code: 'INVALID_CREDENTIALS' });
+    }
+
+    if (isValidTimezone(timezone) && timezone.trim() !== userRecord.timezone) {
+      await store.updateUserTimezone(userRecord.id, timezone.trim());
+      userRecord.timezone = timezone.trim();
     }
 
     const { passwordHash: _ph, ...user } = userRecord;
@@ -77,6 +90,16 @@ export function createAuthRouter(deps: {
       return res.status(404).json({ error: 'User not found' });
     }
     return res.json({ user });
+  });
+
+  api.patch('/auth/me/timezone', requireAuth, async (req, res) => {
+    const parsed = UpdateTimezoneSchema.safeParse(req.body);
+    if (!parsed.success || !isValidTimezone(parsed.data.timezone)) {
+      return res.status(400).json({ error: 'Invalid IANA timezone (e.g. Asia/Dhaka, America/New_York)' });
+    }
+    const tz = parsed.data.timezone.trim();
+    await store.updateUserTimezone(req.authUser!.sub, tz);
+    return res.json({ timezone: tz });
   });
 
   /**

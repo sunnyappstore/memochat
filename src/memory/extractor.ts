@@ -4,6 +4,7 @@ import { config } from '../config.js';
 import { IMemoryStore } from '../db/store.js';
 import { IEmbeddingProvider } from '../llm/embeddings.js';
 import { LLMRouter } from '../llm/router.js';
+import { formatLocalTimeInTimezone, resolveTimezone } from '../reminders/timezone.js';
 import {
   ExtractedMemoryCandidate,
   ExtractedReminderCandidate,
@@ -165,6 +166,7 @@ export type OnReminderCreatedHook = (params: {
   candidate: ExtractedReminderCandidate;
   channel: MessagingPlatform;
   channelTarget?: string | null;
+  timezone?: string;
 }) => Promise<void>;
 
 export class MemoryExtractorService {
@@ -208,9 +210,12 @@ export class MemoryExtractorService {
       .map((m) => `- [${m.category}/${m.memoryType}] ${m.content}`)
       .join('\n');
 
+    const effectiveTz = resolveTimezone(timezone, config.DEFAULT_TIMEZONE);
     const prompt = [
+      `Current User Local Time: ${formatLocalTimeInTimezone(effectiveTz)}`,
       `Current UTC Time: ${new Date().toISOString()}`,
-      `User Timezone: ${timezone}`,
+      `User Timezone: ${effectiveTz}`,
+      `IMPORTANT: Interpret all user-mentioned times (e.g. "10:07 AM", "tomorrow 9 AM") in the User Timezone (${effectiveTz}) and output dueAt as an exact ISO-8601 timestamp with offset or UTC (Z).`,
       ``,
       `Existing Active Memories:\n${existingList || 'None'}`,
       ``,
@@ -346,6 +351,7 @@ export class MemoryExtractorService {
           candidate: rem,
           channel,
           channelTarget,
+          timezone: effectiveTz,
         });
       } else {
         await this.store.createReminder({
@@ -353,7 +359,7 @@ export class MemoryExtractorService {
           title: rem.title,
           notes: rem.notes,
           dueAt: new Date(dueMs).toISOString(),
-          timezone,
+          timezone: effectiveTz,
           recurrence: rem.recurrence ?? 'none',
           channel,
           channelTarget,

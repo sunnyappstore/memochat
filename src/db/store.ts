@@ -35,6 +35,7 @@ export interface CreateUserInput {
   role?: UserRole;
   avatarColor?: string;
   bio?: string;
+  timezone?: string;
 }
 
 export interface CreateMemoryInput {
@@ -125,6 +126,7 @@ export interface IMemoryStore {
   getUser(userId: string): Promise<UserProfile | null>;
   getUserByEmail(email: string): Promise<UserRecord | null>;
   listUsers(): Promise<UserProfile[]>;
+  updateUserTimezone(userId: string, timezone: string): Promise<boolean>;
   purgeUserData(userId: string): Promise<boolean>;
   mergeUserData(sourceUserId: string, targetUserId: string): Promise<void>;
 

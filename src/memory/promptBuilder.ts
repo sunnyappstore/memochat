@@ -1,4 +1,5 @@
 import { LLMChatMessage } from '../llm/router.js';
+import { formatLocalTimeInTimezone, resolveTimezone } from '../reminders/timezone.js';
 import { ChatMessage, MemoryEntity, Reminder, RetrievedMemory, UserProfile } from '../types/index.js';
 
 export function buildChatMessages(params: {
@@ -9,6 +10,7 @@ export function buildChatMessages(params: {
   recentHistory: ChatMessage[];
   rollingSummary?: string;
   currentUserMessage: string;
+  timezone?: string;
 }): LLMChatMessage[] {
   const {
     user,
@@ -18,7 +20,9 @@ export function buildChatMessages(params: {
     recentHistory,
     rollingSummary,
     currentUserMessage,
+    timezone,
   } = params;
+  const userTz = resolveTimezone(timezone, user.timezone);
 
   const memoryLines =
     retrievedMemories.length > 0
@@ -50,7 +54,7 @@ export function buildChatMessages(params: {
 
   const systemPrompt = [
     `You are MemoKernel, a warm, concise, and intelligent personal AI memory & reminder assistant.`,
-    `You are chatting with ${user.name}. Current UTC time: ${new Date().toISOString()}.`,
+    `You are chatting with ${user.name}. Current User Local Time: ${formatLocalTimeInTimezone(userTz)} | UTC: ${new Date().toISOString()}.`,
     ``,
     `## Multilingual Fluency (English, বাংলা, Banglish)`,
     `- Understand English, Bengali (বাংলা), and Banglish (romanized Bengali, e.g. "kalke shokal 8 tay exam", "amar meeting ache") fluently.`,

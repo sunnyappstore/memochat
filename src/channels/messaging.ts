@@ -12,6 +12,7 @@ import { buildChatMessages } from '../memory/promptBuilder.js';
 import { MemoryRetrievalService } from '../memory/retrieval.js';
 import { AsyncMemoryWorker } from '../memory/worker.js';
 import { ReminderSchedulerService } from '../reminders/scheduler.js';
+import { isValidTimezone, resolveTimezone } from '../reminders/timezone.js';
 import { computeFinanceSummary } from '../routes/finance.js';
 import { CloudflareR2VaultService } from '../storage/r2Vault.js';
 import { MediaAttachment, Reminder } from '../types/index.js';
@@ -441,8 +442,27 @@ export class UnifiedChannelOrchestrator {
         `Welcome ${user.name}! I'm MemoKernel — your AI Second Brain & Reminder Assistant.`,
         `• Text or send a voice note naturally (e.g. "Remind me about the client call tomorrow at 9 AM").`,
         `• Send photos or PDFs (receipts, invoices, notes) to archive in your Vault & make them searchable.`,
-        `• Commands: /reminders, /memories, /finance, /done, /snooze 60`,
+        `• Commands: /reminders, /memories, /finance, /timezone Asia/Dhaka, /done, /snooze 60`,
       ].join('\n');
+      const delivered = await this.sendPlatformMessage(msg.platform, msg.externalId, replyText);
+      return { userId: user.id, conversationId: conversation.id, replyText, delivered };
+    }
+
+    if (rawText.startsWith('/timezone')) {
+      const requestedTz = rawText.slice('/timezone'.length).trim();
+      if (!requestedTz) {
+        const currentTz = resolveTimezone(user.timezone);
+        const replyText = `🌍 Your current timezone is: ${currentTz}\nTo change it, send: /timezone Asia/Dhaka (or America/New_York, Europe/London, etc.)`;
+        const delivered = await this.sendPlatformMessage(msg.platform, msg.externalId, replyText);
+        return { userId: user.id, conversationId: conversation.id, replyText, delivered };
+      }
+      if (!isValidTimezone(requestedTz)) {
+        const replyText = `❌ Invalid timezone "${requestedTz}". Use a valid IANA timezone like Asia/Dhaka, Europe/Berlin, or America/New_York.`;
+        const delivered = await this.sendPlatformMessage(msg.platform, msg.externalId, replyText);
+        return { userId: user.id, conversationId: conversation.id, replyText, delivered };
+      }
+      await store.updateUserTimezone(user.id, requestedTz);
+      const replyText = `✅ Timezone updated to ${requestedTz}. All your reminders will now use your local time!`;
       const delivered = await this.sendPlatformMessage(msg.platform, msg.externalId, replyText);
       return { userId: user.id, conversationId: conversation.id, replyText, delivered };
     }
@@ -560,6 +580,7 @@ export class UnifiedChannelOrchestrator {
       content: enrichedText,
     });
 
+    const userTz = resolveTimezone(user.timezone);
     const llmMessages = buildChatMessages({
       user,
       retrievedMemories: retrievalRes.memories,
@@ -568,6 +589,7 @@ export class UnifiedChannelOrchestrator {
       recentHistory,
       rollingSummary: conversation.rollingSummary,
       currentUserMessage: enrichedText,
+      timezone: userTz,
     });
 
     const result = await router.generate({
@@ -594,7 +616,7 @@ export class UnifiedChannelOrchestrator {
       provider: 'gemini' as const,
       channel: msg.platform,
       channelTarget: msg.externalId,
-      timezone: config.DEFAULT_TIMEZONE,
+      timezone: userTz,
     };
 
     if (process.env.VERCEL) {

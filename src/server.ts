@@ -96,13 +96,13 @@ export async function createApp(customStore?: IMemoryStore) {
   });
 
   // Wire extracted chat reminders directly into the proactive scheduler
-  extractor.setReminderHook(async ({ userId, candidate, channel, channelTarget }) => {
+  extractor.setReminderHook(async ({ userId, candidate, channel, channelTarget, timezone }) => {
     await scheduler.createAndSchedule({
       userId,
       title: candidate.title,
       notes: candidate.notes,
       dueAt: candidate.dueAt,
-      timezone: config.DEFAULT_TIMEZONE,
+      timezone: timezone || config.DEFAULT_TIMEZONE,
       recurrence: candidate.recurrence ?? 'none',
       channel,
       channelTarget,

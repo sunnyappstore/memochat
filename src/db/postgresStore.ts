@@ -81,9 +81,9 @@ export class PostgresPgVectorStore implements IMemoryStore {
     const id = input.id ?? `usr_${crypto.randomUUID()}`;
     const email = input.email.trim().toLowerCase();
     const { rows } = await this.pool.query(
-      `INSERT INTO users (id, email, password_hash, name, role, avatar_color, bio)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       RETURNING id, email, name, role, avatar_color, bio, created_at`,
+      `INSERT INTO users (id, email, password_hash, name, role, avatar_color, bio, timezone)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING id, email, name, role, avatar_color, bio, timezone, created_at`,
       [
         id,
         email,
@@ -92,6 +92,7 @@ export class PostgresPgVectorStore implements IMemoryStore {
         input.role ?? 'user',
         input.avatarColor ?? '#15803d',
         input.bio ?? '',
+        input.timezone ?? 'UTC',
       ]
     );
     const r = rows[0];
@@ -102,13 +103,14 @@ export class PostgresPgVectorStore implements IMemoryStore {
       role: (r.role ?? 'user') as UserRole,
       avatarColor: r.avatar_color,
       bio: r.bio ?? '',
+      timezone: r.timezone || 'UTC',
       createdAt: new Date(r.created_at).toISOString(),
     };
   }
 
   async listUsers(): Promise<UserProfile[]> {
     const { rows } = await this.pool.query(
-      'SELECT id, email, name, role, avatar_color, bio, created_at FROM users ORDER BY created_at DESC'
+      'SELECT id, email, name, role, avatar_color, bio, timezone, created_at FROM users ORDER BY created_at DESC'
     );
     return rows.map((r) => ({
       id: r.id,
@@ -117,13 +119,14 @@ export class PostgresPgVectorStore implements IMemoryStore {
       role: (r.role ?? 'user') as UserRole,
       avatarColor: r.avatar_color,
       bio: r.bio ?? '',
+      timezone: r.timezone || 'UTC',
       createdAt: new Date(r.created_at).toISOString(),
     }));
   }
 
   async getUser(userId: string): Promise<UserProfile | null> {
     const { rows } = await this.pool.query(
-      'SELECT id, email, name, role, avatar_color, bio, created_at FROM users WHERE id = $1',
+      'SELECT id, email, name, role, avatar_color, bio, timezone, created_at FROM users WHERE id = $1',
       [userId]
     );
     const r = rows[0];
@@ -135,13 +138,14 @@ export class PostgresPgVectorStore implements IMemoryStore {
       role: (r.role ?? 'user') as UserRole,
       avatarColor: r.avatar_color,
       bio: r.bio ?? '',
+      timezone: r.timezone || 'UTC',
       createdAt: new Date(r.created_at).toISOString(),
     };
   }
 
   async getUserByEmail(email: string): Promise<UserRecord | null> {
     const { rows } = await this.pool.query(
-      'SELECT id, email, password_hash, name, role, avatar_color, bio, created_at FROM users WHERE LOWER(email) = LOWER($1)',
+      'SELECT id, email, password_hash, name, role, avatar_color, bio, timezone, created_at FROM users WHERE LOWER(email) = LOWER($1)',
       [email.trim()]
     );
     const r = rows[0];
@@ -154,8 +158,17 @@ export class PostgresPgVectorStore implements IMemoryStore {
       role: (r.role ?? 'user') as UserRole,
       avatarColor: r.avatar_color,
       bio: r.bio ?? '',
+      timezone: r.timezone || 'UTC',
       createdAt: new Date(r.created_at).toISOString(),
     };
+  }
+
+  async updateUserTimezone(userId: string, timezone: string): Promise<boolean> {
+    const { rowCount } = await this.pool.query(
+      'UPDATE users SET timezone = $1, updated_at = NOW() WHERE id = $2',
+      [timezone.trim(), userId]
+    );
+    return (rowCount ?? 0) > 0;
   }
 
   async purgeUserData(userId: string): Promise<boolean> {

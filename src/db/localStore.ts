@@ -135,6 +135,7 @@ export class LocalJsonVectorStore implements IMemoryStore {
       role: input.role ?? 'user',
       avatarColor: input.avatarColor ?? '#15803d',
       bio: input.bio ?? '',
+      timezone: input.timezone ?? 'UTC',
       createdAt: new Date().toISOString(),
     };
     this.data.users.push(record);
@@ -153,6 +154,14 @@ export class LocalJsonVectorStore implements IMemoryStore {
 
   async getUserByEmail(email: string): Promise<UserRecord | null> {
     return this.data.users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase()) ?? null;
+  }
+
+  async updateUserTimezone(userId: string, timezone: string): Promise<boolean> {
+    const found = this.data.users.find((u) => u.id === userId);
+    if (!found) return false;
+    found.timezone = timezone.trim();
+    await this.persist();
+    return true;
   }
 
   async purgeUserData(userId: string): Promise<boolean> {

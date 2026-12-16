@@ -120,6 +120,7 @@ export interface UserProfile {
   role: UserRole;
   avatarColor: string;
   bio: string;
+  timezone?: string;
   createdAt: string;
 }
 
