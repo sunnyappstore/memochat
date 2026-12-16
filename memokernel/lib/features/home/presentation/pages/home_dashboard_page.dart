@@ -5,7 +5,6 @@ import '../../../../core/config/app_branding.dart';
 import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/responsive.dart';
-import '../../../../shared/bloc/theme_cubit.dart';
 import '../../../../shared/widgets/app_tab_header.dart';
 import '../../../../shared/widgets/language_picker_sheet.dart';
 import '../../../auth/data/models/user_model.dart';
@@ -15,6 +14,7 @@ import '../../../hub/presentation/pages/finance_page.dart';
 import '../../../hub/presentation/pages/vault_page.dart';
 import '../../../memories/presentation/bloc/memory_bloc.dart';
 import '../../../reminders/presentation/bloc/reminder_bloc.dart';
+import 'notifications_page.dart';
 
 class HomeDashboardPage extends StatelessWidget {
   final UserModel user;
@@ -149,9 +149,15 @@ class HomeDashboardPage extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           AppBarCircleAction(
-            icon: isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-            tooltip: 'Toggle Theme',
-            onTap: () => context.read<ThemeCubit>().toggleTheme(),
+            icon: Icons.notifications_none_rounded,
+            tooltip: 'Notifications',
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => NotificationsPage(userId: user.id),
+                ),
+              );
+            },
           ),
         ],
       ),
@@ -445,7 +451,21 @@ class HomeDashboardPage extends StatelessWidget {
                 onAction: () => onSwitchTab(1),
               ),
               const SizedBox(height: 10),
-              if (recentMemories.isEmpty)
+              if (memState.isLoading && recentMemories.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Center(
+                    child: SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        color: AppColors.emeraldPrimary,
+                      ),
+                    ),
+                  ),
+                )
+              else if (recentMemories.isEmpty)
                 _EmptyMiniCard(
                   icon: Icons.psychology_outlined,
                   message: context.l10n('home_empty_memories'),

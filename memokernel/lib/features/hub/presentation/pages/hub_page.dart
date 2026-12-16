@@ -5,6 +5,7 @@ import '../../../../core/config/app_branding.dart';
 import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/responsive.dart';
+import '../../../../shared/bloc/theme_cubit.dart';
 import '../../../../shared/widgets/app_bottom_sheet.dart';
 import '../../../../shared/widgets/app_tab_header.dart';
 import '../../../../shared/widgets/state_views.dart';
@@ -68,8 +69,8 @@ class HubPage extends StatelessWidget {
       builder: (ctx) => AppSheetContainer(
         icon: Icons.warning_amber_rounded,
         iconColor: AppColors.danger,
-        title: 'GDPR Account Erasure',
-        subtitle: 'Permanent & irreversible data deletion',
+        title: ctx.l10n('hub_gdpr_title'),
+        subtitle: ctx.l10n('sheet_gdpr_sub'),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -82,13 +83,13 @@ class HubPage extends StatelessWidget {
                 border: Border.all(color: AppColors.danger.withValues(alpha: 0.25)),
               ),
               child: Text(
-                'This will permanently delete your MemoKernel account, persistent memories, reminders, Cloud Vault files, and chat history. This action cannot be undone.',
+                ctx.l10n('sheet_gdpr_warn'),
                 style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(height: 1.45),
               ),
             ),
             const SizedBox(height: 18),
             AppSheetPrimaryButton(
-              label: 'Permanently Erase Account',
+              label: ctx.l10n('sheet_gdpr_confirm'),
               icon: Icons.delete_forever_rounded,
               isDanger: true,
               onPressed: () {
@@ -99,7 +100,7 @@ class HubPage extends StatelessWidget {
             const SizedBox(height: 8),
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Keep My Account'),
+              child: Text(ctx.l10n('sheet_gdpr_keep')),
             ),
           ],
         ),
@@ -123,7 +124,7 @@ class HubPage extends StatelessWidget {
         accentColor: AppColors.infoText(isDark),
         actions: [
           AppBarCircleAction(
-            icon: Icons.person_outline_rounded,
+            icon: Icons.settings_outlined,
             tooltip: context.l10n('profile_title'),
             onTap: () => _openProfilePage(context),
           ),
@@ -574,6 +575,44 @@ class HubPage extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 20),
+
+                  // Appearance / Theme Switch Card
+                  Material(
+                    color: surface,
+                    clipBehavior: Clip.antiAlias,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                      side: BorderSide(color: border),
+                    ),
+                    child: SwitchListTile(
+                      secondary: Container(
+                        padding: const EdgeInsets.all(9),
+                        decoration: BoxDecoration(
+                          color: AppColors.goldText(isDark).withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+                          color: AppColors.goldText(isDark),
+                          size: 19,
+                        ),
+                      ),
+                      title: Text(
+                        isDark ? 'Dark Mode' : 'Light Mode',
+                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: Text(
+                        isDark
+                            ? 'Obsidian Emerald dark theme active'
+                            : 'Warm Champagne light theme active',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      value: isDark,
+                      activeThumbColor: AppColors.emeraldLight,
+                      onChanged: (_) => context.read<ThemeCubit>().toggleTheme(),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
 
                   // Danger Zone
                   Container(

@@ -668,7 +668,9 @@ class _AuthModeToggle extends StatelessWidget {
           AnimatedAlign(
             duration: const Duration(milliseconds: 240),
             curve: Curves.easeOutCubic,
-            alignment: isRegister ? Alignment.centerRight : Alignment.centerLeft,
+            alignment: isRegister
+                ? AlignmentDirectional.centerEnd
+                : AlignmentDirectional.centerStart,
             child: FractionallySizedBox(
               widthFactor: 0.5,
               heightFactor: 1,

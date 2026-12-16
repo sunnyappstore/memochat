@@ -26,11 +26,13 @@ class MemoKernelApp extends StatelessWidget {
         builder: (context, themeMode) {
           return BlocBuilder<LocaleCubit, Locale?>(
             builder: (context, locale) {
+              final effectiveLang =
+                  locale?.languageCode ?? WidgetsBinding.instance.platformDispatcher.locale.languageCode;
               return MaterialApp(
                 title: AppBranding.appName,
                 debugShowCheckedModeBanner: false,
-                theme: AppTheme.lightTheme,
-                darkTheme: AppTheme.darkTheme,
+                theme: AppTheme.lightTheme(localeCode: effectiveLang),
+                darkTheme: AppTheme.darkTheme(localeCode: effectiveLang),
                 themeMode: themeMode,
                 locale: locale,
                 supportedLocales: AppLocalizations.supportedLocales,

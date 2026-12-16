@@ -38,16 +38,16 @@ class ProfilePage extends StatelessWidget {
               .toList();
           return AppSheetContainer(
             icon: Icons.public_rounded,
-            title: context.l10n('profile_select_tz'),
-            subtitle: 'Reminders fire accurately in your local time',
+            title: ctx.l10n('profile_select_tz'),
+            subtitle: ctx.l10n('sheet_tz_sub'),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 TextField(
-                  decoration: const InputDecoration(
-                    hintText: 'Search city or timezone (e.g. Dhaka)...',
-                    prefixIcon: Icon(Icons.search_rounded, size: 20),
+                  decoration: InputDecoration(
+                    hintText: ctx.l10n('sheet_tz_search'),
+                    prefixIcon: const Icon(Icons.search_rounded, size: 20),
                   ),
                   onChanged: (v) => setModalState(() => query = v.trim()),
                 ),
@@ -105,8 +105,8 @@ class ProfilePage extends StatelessWidget {
       context: context,
       builder: (ctx) => AppSheetContainer(
         icon: Icons.person_outline_rounded,
-        title: 'Edit Profile',
-        subtitle: 'Customize how MemoKernel addresses you',
+        title: ctx.l10n('sheet_profile_edit_title'),
+        subtitle: ctx.l10n('sheet_profile_edit_sub'),
         child: Form(
           key: formKey,
           child: Column(
@@ -114,7 +114,7 @@ class ProfilePage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Display Name',
+                ctx.l10n('sheet_profile_name'),
                 style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
@@ -124,9 +124,9 @@ class ProfilePage extends StatelessWidget {
                 controller: nameCtrl,
                 autofocus: true,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
-                  hintText: 'Your name',
-                  prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
+                decoration: InputDecoration(
+                  hintText: ctx.l10n('sheet_profile_name'),
+                  prefixIcon: const Icon(Icons.person_outline_rounded, size: 20),
                 ),
                 validator: (v) {
                   if (v == null || v.trim().length < 2) {
@@ -137,7 +137,7 @@ class ProfilePage extends StatelessWidget {
               ),
               const SizedBox(height: 14),
               Text(
-                'Bio (Optional)',
+                ctx.l10n('sheet_profile_bio'),
                 style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),

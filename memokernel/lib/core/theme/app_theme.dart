@@ -3,7 +3,7 @@ import 'app_colors.dart';
 import 'app_typography.dart';
 
 abstract final class AppTheme {
-  static ThemeData get lightTheme {
+  static ThemeData lightTheme({String? localeCode}) {
     final colorScheme = ColorScheme.fromSeed(
       seedColor: AppColors.emeraldPrimary,
       brightness: Brightness.light,
@@ -21,6 +21,7 @@ abstract final class AppTheme {
       textTheme: AppTypography.buildTextTheme(
         AppColors.lightInkPrimary,
         AppColors.lightInkSecondary,
+        localeCode: localeCode,
       ),
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.lightSurface,
@@ -85,7 +86,7 @@ abstract final class AppTheme {
     );
   }
 
-  static ThemeData get darkTheme {
+  static ThemeData darkTheme({String? localeCode}) {
     final colorScheme = ColorScheme.fromSeed(
       seedColor: AppColors.emeraldLight,
       brightness: Brightness.dark,
@@ -109,6 +110,7 @@ abstract final class AppTheme {
       textTheme: AppTypography.buildTextTheme(
         AppColors.darkInkPrimary,
         AppColors.darkInkSecondary,
+        localeCode: localeCode,
       ),
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.darkSurface,

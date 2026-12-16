@@ -213,13 +213,13 @@ class _ChatPageState extends State<ChatPage> {
                 child: Column(
                   children: [
                     Text(
-                      'No previous conversations yet.',
+                      ctx.l10n('sheet_conv_empty'),
                       textAlign: TextAlign.center,
                       style: Theme.of(ctx).textTheme.bodyMedium,
                     ),
                     const SizedBox(height: 16),
                     AppSheetPrimaryButton(
-                      label: 'Start New Conversation',
+                      label: ctx.l10n('sheet_conv_start'),
                       icon: Icons.add_comment_rounded,
                       onPressed: () {
                         Navigator.pop(ctx);

@@ -24,6 +24,14 @@ class _MemoriesPageState extends State<MemoriesPage> {
 
   static const _categories = ['all', 'fact', 'preference', 'goal', 'constraint', 'episodic'];
 
+  String _categoryLabel(BuildContext context, String category) {
+    final lower = category.toLowerCase();
+    if (lower == 'all') return context.l10n('filter_all');
+    final key = 'cat_$lower';
+    final translated = context.l10n(key);
+    return translated == key ? (category[0].toUpperCase() + category.substring(1)) : translated;
+  }
+
   Color _categoryColor(String category, bool isDark) {
     return switch (category.toLowerCase()) {
       'fact' => AppColors.emeraldText(isDark),
@@ -45,8 +53,8 @@ class _MemoriesPageState extends State<MemoriesPage> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => AppSheetContainer(
           icon: Icons.psychology_rounded,
-          title: 'Save Persistent Memory',
-          subtitle: 'Remembered across every future chat & channel',
+          title: ctx.l10n('mem_save_title'),
+          subtitle: ctx.l10n('sheet_mem_sub'),
           child: Form(
             key: formKey,
             child: Column(
@@ -54,7 +62,7 @@ class _MemoriesPageState extends State<MemoriesPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Memory Content',
+                  ctx.l10n('sheet_mem_content'),
                   style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
@@ -64,8 +72,8 @@ class _MemoriesPageState extends State<MemoriesPage> {
                   controller: ctrl,
                   maxLines: 3,
                   autofocus: true,
-                  decoration: const InputDecoration(
-                    hintText: 'e.g. I prefer concise bullet-point answers and work in UTC+6.',
+                  decoration: InputDecoration(
+                    hintText: ctx.l10n('sheet_mem_hint'),
                   ),
                   validator: (v) {
                     if (v == null || v.trim().length < 3) {
@@ -76,7 +84,7 @@ class _MemoriesPageState extends State<MemoriesPage> {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Category',
+                  ctx.l10n('sheet_category'),
                   style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
@@ -87,7 +95,7 @@ class _MemoriesPageState extends State<MemoriesPage> {
                   runSpacing: 8,
                   children: _categories.where((c) => c != 'all').map((cat) {
                     return AppSheetPillChip(
-                      label: cat[0].toUpperCase() + cat.substring(1),
+                      label: _categoryLabel(ctx, cat),
                       selected: cat == category,
                       accent: _categoryColor(cat, Theme.of(ctx).brightness == Brightness.dark),
                       onTap: () => setModalState(() => category = cat),
@@ -96,7 +104,7 @@ class _MemoriesPageState extends State<MemoriesPage> {
                 ),
                 const SizedBox(height: 20),
                 AppSheetPrimaryButton(
-                  label: 'Save to Second Brain',
+                  label: ctx.l10n('mem_save_btn'),
                   icon: Icons.check_rounded,
                   onPressed: () {
                     if (!(formKey.currentState?.validate() ?? false)) return;
@@ -171,9 +179,9 @@ class _MemoriesPageState extends State<MemoriesPage> {
                         Expanded(
                           child: _MetricTile(
                             icon: Icons.psychology_rounded,
-                            label: 'Memories',
+                            label: context.l10n('mem_memories'),
                             value: '${state.memories.length}',
-                            accent: AppColors.emeraldPrimary,
+                            accent: AppColors.emeraldText(isDark),
                             isDark: isDark,
                           ),
                         ),
@@ -181,9 +189,9 @@ class _MemoriesPageState extends State<MemoriesPage> {
                         Expanded(
                           child: _MetricTile(
                             icon: Icons.hub_rounded,
-                            label: 'Graph Links',
+                            label: context.l10n('mem_graph'),
                             value: '${state.entities.length}',
-                            accent: AppColors.goldPrimary,
+                            accent: AppColors.goldText(isDark),
                             isDark: isDark,
                           ),
                         ),
@@ -192,8 +200,8 @@ class _MemoriesPageState extends State<MemoriesPage> {
                     const SizedBox(height: 12),
                     _PillTabBar(
                       activeIndex: _activeTab,
-                      leftLabel: 'Memories (${state.memories.length})',
-                      rightLabel: 'Knowledge Graph (${state.entities.length})',
+                      leftLabel: '${context.l10n('mem_memories')} (${state.memories.length})',
+                      rightLabel: '${context.l10n('mem_graph')} (${state.entities.length})',
                       isDark: isDark,
                       onChanged: (idx) => setState(() => _activeTab = idx),
                     ),
@@ -215,9 +223,7 @@ class _MemoriesPageState extends State<MemoriesPage> {
                       final selected = cat == _selectedCategory;
                       return ChoiceChip(
                         label: Text(
-                          cat == 'all'
-                              ? context.l10n('filter_all')
-                              : cat[0].toUpperCase() + cat.substring(1),
+                          _categoryLabel(context, cat),
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -482,21 +488,28 @@ class _MetricTile extends StatelessWidget {
             child: Icon(icon, size: 18, color: accent),
           ),
           const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                value,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      height: 1.1,
-                    ),
-              ),
-              Text(
-                label,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11),
-              ),
-            ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        height: 1.1,
+                      ),
+                ),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -538,7 +551,8 @@ class _PillTabBar extends StatelessWidget {
           AnimatedAlign(
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
-            alignment: activeIndex == 0 ? Alignment.centerLeft : Alignment.centerRight,
+            alignment:
+                activeIndex == 0 ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
             child: FractionallySizedBox(
               widthFactor: 0.5,
               heightFactor: 1,
@@ -564,12 +578,17 @@ class _PillTabBar extends StatelessWidget {
                   behavior: HitTestBehavior.opaque,
                   onTap: () => onChanged(0),
                   child: Center(
-                    child: Text(
-                      leftLabel,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: activeIndex == 0 ? activeText : inactiveText,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Text(
+                        leftLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: activeIndex == 0 ? activeText : inactiveText,
+                        ),
                       ),
                     ),
                   ),
@@ -580,12 +599,17 @@ class _PillTabBar extends StatelessWidget {
                   behavior: HitTestBehavior.opaque,
                   onTap: () => onChanged(1),
                   child: Center(
-                    child: Text(
-                      rightLabel,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: activeIndex == 1 ? activeText : inactiveText,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Text(
+                        rightLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: activeIndex == 1 ? activeText : inactiveText,
+                        ),
                       ),
                     ),
                   ),

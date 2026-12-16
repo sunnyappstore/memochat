@@ -29,8 +29,8 @@ class FinancePage extends StatelessWidget {
         builder: (ctx, setModalState) => AppSheetContainer(
           icon: Icons.account_balance_wallet_outlined,
           iconColor: AppColors.goldPrimary,
-          title: 'Log Transaction',
-          subtitle: 'Track expenses & income in your Second Brain',
+          title: ctx.l10n('sheet_fin_title'),
+          subtitle: ctx.l10n('sheet_fin_sub'),
           child: Form(
             key: formKey,
             child: Column(
@@ -41,27 +41,27 @@ class FinancePage extends StatelessWidget {
                   spacing: 8,
                   children: [
                     AppSheetPillChip(
-                      label: 'Expense',
+                      label: ctx.l10n('finance_expense'),
                       icon: Icons.arrow_upward_rounded,
                       selected: type == 'expense',
                       accent: AppColors.danger,
                       onTap: () => setModalState(() => type = 'expense'),
                     ),
                     AppSheetPillChip(
-                      label: 'Income',
+                      label: ctx.l10n('finance_income'),
                       icon: Icons.arrow_downward_rounded,
                       selected: type == 'income',
                       accent: AppColors.emeraldPrimary,
                       onTap: () => setModalState(() => type = 'income'),
                     ),
                     AppSheetPillChip(
-                      label: 'Lent',
+                      label: ctx.l10n('sheet_fin_lent'),
                       selected: type == 'lent',
                       accent: AppColors.goldPrimary,
                       onTap: () => setModalState(() => type = 'lent'),
                     ),
                     AppSheetPillChip(
-                      label: 'Borrowed',
+                      label: ctx.l10n('sheet_fin_borrowed'),
                       selected: type == 'borrowed',
                       accent: AppColors.info,
                       onTap: () => setModalState(() => type = 'borrowed'),
@@ -77,10 +77,10 @@ class FinancePage extends StatelessWidget {
                         controller: amountCtrl,
                         autofocus: true,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: const InputDecoration(
-                          labelText: 'Amount',
+                        decoration: InputDecoration(
+                          labelText: ctx.l10n('sheet_fin_amount'),
                           hintText: '0.00',
-                          prefixIcon: Icon(Icons.attach_money_rounded, size: 20),
+                          prefixIcon: const Icon(Icons.attach_money_rounded, size: 20),
                         ),
                         validator: (v) {
                           final parsed = double.tryParse((v ?? '').trim());
@@ -95,7 +95,7 @@ class FinancePage extends StatelessWidget {
                     Expanded(
                       child: DropdownButtonFormField<String>(
                         initialValue: currency,
-                        decoration: const InputDecoration(labelText: 'Currency'),
+                        decoration: InputDecoration(labelText: ctx.l10n('sheet_fin_currency')),
                         items: const [
                           DropdownMenuItem(value: 'USD', child: Text('USD')),
                           DropdownMenuItem(value: 'BDT', child: Text('BDT')),
@@ -110,7 +110,7 @@ class FinancePage extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Category',
+                  ctx.l10n('sheet_category'),
                   style: Theme.of(ctx).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 8),
@@ -128,15 +128,15 @@ class FinancePage extends StatelessWidget {
                 const SizedBox(height: 14),
                 TextFormField(
                   controller: noteCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Note (Optional)',
+                  decoration: InputDecoration(
+                    labelText: ctx.l10n('sheet_fin_note'),
                     hintText: 'e.g. Team lunch or Client invoice',
-                    prefixIcon: Icon(Icons.notes_rounded, size: 20),
+                    prefixIcon: const Icon(Icons.notes_rounded, size: 20),
                   ),
                 ),
                 const SizedBox(height: 20),
                 AppSheetPrimaryButton(
-                  label: 'Save Transaction',
+                  label: ctx.l10n('sheet_fin_save'),
                   icon: Icons.check_rounded,
                   onPressed: () {
                     if (!(formKey.currentState?.validate() ?? false)) return;

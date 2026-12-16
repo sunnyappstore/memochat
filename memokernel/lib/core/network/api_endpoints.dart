@@ -59,4 +59,5 @@ abstract final class ApiEndpoints {
   static String calendarSync(String userId) => '/api/users/$userId/calendar/sync';
   static String calendarDisconnect(String userId) => '/api/users/$userId/calendar';
   static String subscription(String userId) => '/api/users/$userId/subscription';
+  static String notifications(String userId) => '/api/users/$userId/notifications';
 }

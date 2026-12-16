@@ -34,8 +34,8 @@ class _RemindersPageState extends State<RemindersPage> {
         builder: (ctx, setModalState) => AppSheetContainer(
           icon: Icons.alarm_add_rounded,
           iconColor: AppColors.goldPrimary,
-          title: 'Schedule Reminder',
-          subtitle: 'Delivered on time via App & Telegram',
+          title: ctx.l10n('rem_schedule_title'),
+          subtitle: ctx.l10n('sheet_rem_sub'),
           child: Form(
             key: formKey,
             child: Column(
@@ -43,7 +43,7 @@ class _RemindersPageState extends State<RemindersPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'What should I remind you about?',
+                  ctx.l10n('sheet_rem_what'),
                   style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
@@ -52,9 +52,9 @@ class _RemindersPageState extends State<RemindersPage> {
                 TextFormField(
                   controller: titleCtrl,
                   autofocus: true,
-                  decoration: const InputDecoration(
-                    hintText: 'e.g. Call Sarah or Take vitamins',
-                    prefixIcon: Icon(Icons.edit_notifications_outlined, size: 20),
+                  decoration: InputDecoration(
+                    hintText: ctx.l10n('sheet_rem_hint'),
+                    prefixIcon: const Icon(Icons.edit_notifications_outlined, size: 20),
                   ),
                   validator: (v) {
                     if (v == null || v.trim().length < 2) {
@@ -65,7 +65,7 @@ class _RemindersPageState extends State<RemindersPage> {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Quick Schedule',
+                  ctx.l10n('sheet_rem_quick'),
                   style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
@@ -76,7 +76,7 @@ class _RemindersPageState extends State<RemindersPage> {
                   runSpacing: 8,
                   children: [
                     AppSheetPillChip(
-                      label: 'In 15 min',
+                      label: ctx.l10n('sheet_rem_15m'),
                       icon: Icons.bolt_rounded,
                       selected: selectedPreset == '15m',
                       accent: AppColors.goldPrimary,
@@ -86,7 +86,7 @@ class _RemindersPageState extends State<RemindersPage> {
                       }),
                     ),
                     AppSheetPillChip(
-                      label: 'In 1 hour',
+                      label: ctx.l10n('sheet_rem_1h'),
                       icon: Icons.schedule_rounded,
                       selected: selectedPreset == '1h',
                       accent: AppColors.goldPrimary,
@@ -96,7 +96,7 @@ class _RemindersPageState extends State<RemindersPage> {
                       }),
                     ),
                     AppSheetPillChip(
-                      label: 'Tomorrow 9 AM',
+                      label: ctx.l10n('sheet_rem_tmrw'),
                       icon: Icons.wb_sunny_outlined,
                       selected: selectedPreset == 'tmrw',
                       accent: AppColors.goldPrimary,
@@ -147,7 +147,7 @@ class _RemindersPageState extends State<RemindersPage> {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Repeat',
+                  ctx.l10n('sheet_rem_repeat'),
                   style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
@@ -156,11 +156,11 @@ class _RemindersPageState extends State<RemindersPage> {
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
-                  children: const [
-                    ('none', 'Once'),
-                    ('daily', 'Daily'),
-                    ('weekly', 'Weekly'),
-                    ('monthly', 'Monthly'),
+                  children: [
+                    ('none', ctx.l10n('sheet_rem_once')),
+                    ('daily', ctx.l10n('sheet_rem_daily')),
+                    ('weekly', ctx.l10n('sheet_rem_weekly')),
+                    ('monthly', ctx.l10n('sheet_rem_monthly')),
                   ].map((entry) {
                     final (val, label) = entry;
                     return AppSheetPillChip(
@@ -172,7 +172,7 @@ class _RemindersPageState extends State<RemindersPage> {
                 ),
                 const SizedBox(height: 20),
                 AppSheetPrimaryButton(
-                  label: 'Schedule Reminder',
+                  label: ctx.l10n('rem_schedule_btn'),
                   icon: Icons.check_rounded,
                   onPressed: () {
                     if (!(formKey.currentState?.validate() ?? false)) return;
@@ -555,21 +555,28 @@ class _ReminderStatCard extends StatelessWidget {
             child: Icon(icon, size: 18, color: color),
           ),
           const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                value,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      height: 1.1,
-                    ),
-              ),
-              Text(
-                label,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11),
-              ),
-            ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        height: 1.1,
+                      ),
+                ),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11),
+                ),
+              ],
+            ),
           ),
         ],
       ),

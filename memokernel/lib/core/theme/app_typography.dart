@@ -4,8 +4,22 @@ import 'package:google_fonts/google_fonts.dart';
 /// Centralized typography system using Plus Jakarta Sans (UI) & JetBrains Mono (code/IDs).
 /// Change fonts here to update typography across the entire app.
 abstract final class AppTypography {
-  static TextTheme buildTextTheme(Color primary, Color secondary) {
-    final base = GoogleFonts.plusJakartaSansTextTheme().apply(
+  static TextTheme _baseThemeForLocale(String? localeCode) {
+    return switch (localeCode?.toLowerCase()) {
+      'bn' => GoogleFonts.hindSiliguriTextTheme(),
+      'ar' => GoogleFonts.cairoTextTheme(),
+      'hi' => GoogleFonts.notoSansDevanagariTextTheme(),
+      'zh' => GoogleFonts.notoSansScTextTheme(),
+      _ => GoogleFonts.plusJakartaSansTextTheme(),
+    };
+  }
+
+  static TextTheme buildTextTheme(
+    Color primary,
+    Color secondary, {
+    String? localeCode,
+  }) {
+    final base = _baseThemeForLocale(localeCode).apply(
       bodyColor: primary,
       displayColor: primary,
     );

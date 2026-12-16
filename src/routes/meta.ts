@@ -7,6 +7,7 @@ import { IEmbeddingProvider } from '../llm/embeddings.js';
 import { MultimodalProcessor } from '../llm/multimodal.js';
 import { LLMRouter } from '../llm/router.js';
 import { AsyncMemoryWorker } from '../memory/worker.js';
+import { requireAuth, requireTenantAccess } from '../middleware/auth.js';
 import { ReminderSchedulerService } from '../reminders/scheduler.js';
 import { CloudflareR2VaultService } from '../storage/r2Vault.js';
 
@@ -58,6 +59,22 @@ export function createMetaRouter(deps: {
       llm: router.getStatus(),
       timestamp: new Date().toISOString(),
     });
+  });
+
+  api.get('/users/:userId/notifications', requireAuth, requireTenantAccess, async (req, res) => {
+    const userId = req.params.userId;
+    const sub = await store.getSubscription(userId);
+    const isPro = Boolean(sub && sub.plan !== 'free' && sub.status === 'active');
+    const broadcasts = await store.listAdminBroadcasts(50);
+    const notifications = broadcasts
+      .filter((b) => b.target === 'all' || (b.target === 'pro' ? isPro : !isPro))
+      .map((b) => ({
+        id: b.id,
+        target: b.target,
+        message: b.message,
+        createdAt: b.createdAt,
+      }));
+    res.json({ notifications });
   });
 
   // Prometheus-compatible observability endpoint
