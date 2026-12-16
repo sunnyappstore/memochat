@@ -80,6 +80,30 @@ class ChatMessageModel extends Equatable {
       ];
 }
 
+class ChatAttachmentPayload extends Equatable {
+  final String kind; // 'image' | 'pdf' | 'audio'
+  final String mimeType;
+  final String dataBase64;
+  final String filename;
+
+  const ChatAttachmentPayload({
+    required this.kind,
+    required this.mimeType,
+    required this.dataBase64,
+    required this.filename,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'kind': kind,
+        'mimeType': mimeType,
+        'dataBase64': dataBase64,
+        'filename': filename,
+      };
+
+  @override
+  List<Object?> get props => [kind, mimeType, filename, dataBase64.length];
+}
+
 class ChatTurnModel extends Equatable {
   final String conversationId;
   final ChatMessageModel userMessage;

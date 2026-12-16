@@ -31,6 +31,10 @@ class HubRepositoryImpl implements HubRepository {
           calendar: CalendarStatusModel.fromJson(results[2]),
           files: JsonParsers.safeList(results[3]['files'], VaultFileModel.fromJson),
           finance: FinanceSummaryModel.fromJson(JsonParsers.safeMap(results[4]['summary'])),
+          transactions: JsonParsers.safeList(
+            results[4]['transactions'],
+            FinanceTransactionModel.fromJson,
+          ),
         ),
       );
     } on ApiException catch (e) {
@@ -94,6 +98,88 @@ class HubRepositoryImpl implements HubRepository {
   Future<ApiResult<void>> disconnectGoogleCalendar(String userId) async {
     try {
       await _dioClient.delete(ApiEndpoints.calendarDisconnect(userId));
+      return const ApiSuccess<void>(null);
+    } on ApiException catch (e) {
+      return ApiFailure(e);
+    } catch (e) {
+      return ApiFailure(UnknownNetworkException(message: e.toString()));
+    }
+  }
+
+  @override
+  Future<ApiResult<VaultFileModel>> uploadVaultFile({
+    required String userId,
+    required String filename,
+    required String mimeType,
+    required String dataBase64,
+  }) async {
+    try {
+      final data = await _dioClient.post(
+        ApiEndpoints.files(userId),
+        data: {
+          'filename': filename,
+          'mimeType': mimeType,
+          'dataBase64': dataBase64,
+          'analyzeWithAI': true,
+          'saveAsMemory': true,
+        },
+      );
+      return ApiSuccess(
+        VaultFileModel.fromJson(JsonParsers.safeMap(data['file'])),
+      );
+    } on ApiException catch (e) {
+      return ApiFailure(e);
+    } catch (e) {
+      return ApiFailure(UnknownNetworkException(message: e.toString()));
+    }
+  }
+
+  @override
+  Future<ApiResult<void>> deleteVaultFile(String userId, String fileId) async {
+    try {
+      await _dioClient.delete(ApiEndpoints.fileById(userId, fileId));
+      return const ApiSuccess<void>(null);
+    } on ApiException catch (e) {
+      return ApiFailure(e);
+    } catch (e) {
+      return ApiFailure(UnknownNetworkException(message: e.toString()));
+    }
+  }
+
+  @override
+  Future<ApiResult<FinanceTransactionModel>> createTransaction({
+    required String userId,
+    required String type,
+    required double amount,
+    required String currency,
+    required String category,
+    String note = '',
+  }) async {
+    try {
+      final data = await _dioClient.post(
+        ApiEndpoints.finance(userId),
+        data: {
+          'type': type,
+          'amount': amount,
+          'currency': currency,
+          'category': category,
+          'note': note,
+        },
+      );
+      return ApiSuccess(
+        FinanceTransactionModel.fromJson(JsonParsers.safeMap(data['transaction'])),
+      );
+    } on ApiException catch (e) {
+      return ApiFailure(e);
+    } catch (e) {
+      return ApiFailure(UnknownNetworkException(message: e.toString()));
+    }
+  }
+
+  @override
+  Future<ApiResult<void>> deleteTransaction(String userId, String txId) async {
+    try {
+      await _dioClient.delete(ApiEndpoints.transactionById(userId, txId));
       return const ApiSuccess<void>(null);
     } on ApiException catch (e) {
       return ApiFailure(e);

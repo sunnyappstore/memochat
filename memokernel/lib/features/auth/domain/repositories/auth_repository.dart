@@ -18,6 +18,7 @@ abstract interface class AuthRepository {
     required String name,
     String? bio,
   });
+  Future<ApiResult<String>> updateTimezone(String timezone);
   Future<ApiResult<void>> logout();
   Future<ApiResult<void>> purgeAccount();
 }

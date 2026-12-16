@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../shared/widgets/app_bottom_sheet.dart';
 import '../../../../shared/widgets/state_views.dart';
 import '../bloc/reminder_bloc.dart';
 
@@ -18,176 +19,173 @@ class _RemindersPageState extends State<RemindersPage> {
   String _statusFilter = 'all';
 
   void _showAddReminderSheet(BuildContext context) {
+    final formKey = GlobalKey<FormState>();
     final titleCtrl = TextEditingController();
     DateTime selectedDue = DateTime.now().add(const Duration(hours: 1));
+    String selectedPreset = '1h';
     String recurrence = 'none';
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    showModalBottomSheet<void>(
+    showAppBottomSheet<void>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 6, 20, MediaQuery.of(ctx).viewInsets.bottom + 22),
-        child: StatefulBuilder(
-          builder: (ctx, setModalState) => Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: AppColors.goldPrimary.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(11),
-                    ),
-                    child: const Icon(
-                      Icons.alarm_add_rounded,
-                      color: AppColors.goldPrimary,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Schedule Proactive Reminder',
-                    style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: titleCtrl,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'Reminder Title',
-                  hintText: 'e.g. Call Sarah or Take vitamins',
-                  prefixIcon: Icon(Icons.edit_notifications_outlined, size: 20),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'Quick Schedule',
-                style: Theme.of(ctx).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  ActionChip(
-                    label: const Text('In 15 min', style: TextStyle(fontSize: 12)),
-                    onPressed: () => setModalState(
-                      () => selectedDue = DateTime.now().add(const Duration(minutes: 15)),
-                    ),
-                  ),
-                  ActionChip(
-                    label: const Text('In 1 hour', style: TextStyle(fontSize: 12)),
-                    onPressed: () => setModalState(
-                      () => selectedDue = DateTime.now().add(const Duration(hours: 1)),
-                    ),
-                  ),
-                  ActionChip(
-                    label: const Text('Tomorrow 9 AM', style: TextStyle(fontSize: 12)),
-                    onPressed: () {
-                      final tomorrow = DateTime.now().add(const Duration(days: 1));
-                      setModalState(
-                        () => selectedDue = DateTime(
-                          tomorrow.year,
-                          tomorrow.month,
-                          tomorrow.day,
-                          9,
-                          0,
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                onPressed: () async {
-                  final date = await showDatePicker(
-                    context: ctx,
-                    initialDate: selectedDue,
-                    firstDate: DateTime.now(),
-                    lastDate: DateTime.now().add(const Duration(days: 365)),
-                  );
-                  if (date == null || !ctx.mounted) return;
-                  final time = await showTimePicker(
-                    context: ctx,
-                    initialTime: TimeOfDay.fromDateTime(selectedDue),
-                  );
-                  if (time == null) return;
-                  setModalState(() {
-                    selectedDue = DateTime(
-                      date.year,
-                      date.month,
-                      date.day,
-                      time.hour,
-                      time.minute,
-                    );
-                  });
-                },
-                icon: const Icon(Icons.calendar_today_rounded, size: 17),
-                label: Text(DateFormat('EEE, MMM d · h:mm a').format(selectedDue)),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'Repeat',
-                style: Theme.of(ctx).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: const [
-                  ('none', 'Once'),
-                  ('daily', 'Daily'),
-                  ('weekly', 'Weekly'),
-                  ('monthly', 'Monthly'),
-                ].map((entry) {
-                  final (val, label) = entry;
-                  final selected = recurrence == val;
-                  return ChoiceChip(
-                    label: Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: 12,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AppSheetContainer(
+          icon: Icons.alarm_add_rounded,
+          iconColor: AppColors.goldPrimary,
+          title: 'Schedule Reminder',
+          subtitle: 'Delivered on time via App & Telegram',
+          child: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'What should I remind you about?',
+                  style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.w600,
-                        color: selected ? Colors.white : null,
                       ),
+                ),
+                const SizedBox(height: 6),
+                TextFormField(
+                  controller: titleCtrl,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    hintText: 'e.g. Call Sarah or Take vitamins',
+                    prefixIcon: Icon(Icons.edit_notifications_outlined, size: 20),
+                  ),
+                  validator: (v) {
+                    if (v == null || v.trim().length < 2) {
+                      return 'Please enter a reminder title';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Quick Schedule',
+                  style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    AppSheetPillChip(
+                      label: 'In 15 min',
+                      icon: Icons.bolt_rounded,
+                      selected: selectedPreset == '15m',
+                      accent: AppColors.goldPrimary,
+                      onTap: () => setModalState(() {
+                        selectedPreset = '15m';
+                        selectedDue = DateTime.now().add(const Duration(minutes: 15));
+                      }),
                     ),
-                    selected: selected,
-                    selectedColor: AppColors.emeraldPrimary,
-                    onSelected: (_) => setModalState(() => recurrence = val),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 18),
-              FilledButton.icon(
-                onPressed: () {
-                  final title = titleCtrl.text.trim();
-                  if (title.length < 2) return;
-                  context.read<ReminderBloc>().add(
-                        ReminderCreateRequested(
-                          userId: widget.userId,
-                          title: title,
-                          dueAt: selectedDue,
-                          recurrence: recurrence,
-                        ),
+                    AppSheetPillChip(
+                      label: 'In 1 hour',
+                      icon: Icons.schedule_rounded,
+                      selected: selectedPreset == '1h',
+                      accent: AppColors.goldPrimary,
+                      onTap: () => setModalState(() {
+                        selectedPreset = '1h';
+                        selectedDue = DateTime.now().add(const Duration(hours: 1));
+                      }),
+                    ),
+                    AppSheetPillChip(
+                      label: 'Tomorrow 9 AM',
+                      icon: Icons.wb_sunny_outlined,
+                      selected: selectedPreset == 'tmrw',
+                      accent: AppColors.goldPrimary,
+                      onTap: () {
+                        final tomorrow = DateTime.now().add(const Duration(days: 1));
+                        setModalState(() {
+                          selectedPreset = 'tmrw';
+                          selectedDue = DateTime(
+                            tomorrow.year,
+                            tomorrow.month,
+                            tomorrow.day,
+                            9,
+                            0,
+                          );
+                        });
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final date = await showDatePicker(
+                      context: ctx,
+                      initialDate: selectedDue,
+                      firstDate: DateTime.now(),
+                      lastDate: DateTime.now().add(const Duration(days: 365)),
+                    );
+                    if (date == null || !ctx.mounted) return;
+                    final time = await showTimePicker(
+                      context: ctx,
+                      initialTime: TimeOfDay.fromDateTime(selectedDue),
+                    );
+                    if (time == null) return;
+                    setModalState(() {
+                      selectedPreset = 'custom';
+                      selectedDue = DateTime(
+                        date.year,
+                        date.month,
+                        date.day,
+                        time.hour,
+                        time.minute,
                       );
-                  Navigator.pop(ctx);
-                },
-                icon: const Icon(Icons.check_rounded, size: 18),
-                label: const Text('Schedule Reminder'),
-              ),
-            ],
+                    });
+                  },
+                  icon: const Icon(Icons.calendar_today_rounded, size: 17),
+                  label: Text(DateFormat('EEE, MMM d · h:mm a').format(selectedDue)),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Repeat',
+                  style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: const [
+                    ('none', 'Once'),
+                    ('daily', 'Daily'),
+                    ('weekly', 'Weekly'),
+                    ('monthly', 'Monthly'),
+                  ].map((entry) {
+                    final (val, label) = entry;
+                    return AppSheetPillChip(
+                      label: label,
+                      selected: recurrence == val,
+                      onTap: () => setModalState(() => recurrence = val),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 20),
+                AppSheetPrimaryButton(
+                  label: 'Schedule Reminder',
+                  icon: Icons.check_rounded,
+                  onPressed: () {
+                    if (!(formKey.currentState?.validate() ?? false)) return;
+                    context.read<ReminderBloc>().add(
+                          ReminderCreateRequested(
+                            userId: widget.userId,
+                            title: titleCtrl.text.trim(),
+                            dueAt: selectedDue,
+                            recurrence: recurrence,
+                          ),
+                        );
+                    Navigator.pop(ctx);
+                  },
+                ),
+              ],
+            ),
           ),
         ),
       ),

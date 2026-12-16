@@ -28,6 +28,7 @@ dependencies:
   google_fonts: ^6.2.1
   intl: ^0.20.2
   url_launcher: ^6.3.1
+  file_picker: ^10.1.2
 
   # Mobile Subscriptions (RevenueCat — Google Play & App Store)
   purchases_flutter: ^12.3.0

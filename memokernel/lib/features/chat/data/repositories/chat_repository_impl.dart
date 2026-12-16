@@ -67,6 +67,7 @@ class ChatRepositoryImpl implements ChatRepository {
     required String message,
     String? conversationId,
     String provider = 'gemini',
+    List<ChatAttachmentPayload> attachments = const [],
   }) async {
     try {
       final data = await _dioClient.post(
@@ -75,6 +76,8 @@ class ChatRepositoryImpl implements ChatRepository {
           if (conversationId != null && conversationId.isNotEmpty)
             'conversationId': conversationId,
           'message': message,
+          if (attachments.isNotEmpty)
+            'attachments': attachments.map((a) => a.toJson()).toList(),
           'provider': provider,
           'stream': false,
         },

@@ -171,12 +171,60 @@ class FinanceSummaryModel extends Equatable {
       ];
 }
 
+class FinanceTransactionModel extends Equatable {
+  final String id;
+  final String type; // 'expense' | 'income' | 'lent' | 'borrowed'
+  final double amount;
+  final String currency;
+  final String category;
+  final String counterparty;
+  final String note;
+  final DateTime occurredAt;
+
+  const FinanceTransactionModel({
+    required this.id,
+    required this.type,
+    required this.amount,
+    required this.currency,
+    required this.category,
+    required this.counterparty,
+    required this.note,
+    required this.occurredAt,
+  });
+
+  factory FinanceTransactionModel.fromJson(Map<String, dynamic> json) {
+    return FinanceTransactionModel(
+      id: JsonParsers.safeString(json['id']),
+      type: JsonParsers.safeString(json['type'], fallback: 'expense'),
+      amount: JsonParsers.safeDouble(json['amount']),
+      currency: JsonParsers.safeString(json['currency'], fallback: 'USD'),
+      category: JsonParsers.safeString(json['category'], fallback: 'other'),
+      counterparty: JsonParsers.safeString(json['counterparty']),
+      note: JsonParsers.safeString(json['note']),
+      occurredAt: JsonParsers.safeDateTime(json['occurredAt']),
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+        id,
+        type,
+        amount,
+        currency,
+        category,
+        counterparty,
+        note,
+        occurredAt,
+      ];
+}
+
 class HubOverviewModel extends Equatable {
   final List<ChannelLinkModel> channels;
   final SubscriptionModel subscription;
   final CalendarStatusModel calendar;
   final List<VaultFileModel> files;
   final FinanceSummaryModel finance;
+  final List<FinanceTransactionModel> transactions;
 
   const HubOverviewModel({
     this.channels = const [],
@@ -184,8 +232,9 @@ class HubOverviewModel extends Equatable {
     this.calendar = const CalendarStatusModel(),
     this.files = const [],
     this.finance = const FinanceSummaryModel(),
+    this.transactions = const [],
   });
 
   @override
-  List<Object?> get props => [channels, subscription, calendar, files, finance];
+  List<Object?> get props => [channels, subscription, calendar, files, finance, transactions];
 }

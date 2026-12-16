@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../shared/widgets/app_bottom_sheet.dart';
 import '../../../../shared/widgets/state_views.dart';
 import '../bloc/memory_bloc.dart';
 
@@ -32,102 +33,82 @@ class _MemoriesPageState extends State<MemoriesPage> {
   }
 
   void _showAddMemoryDialog(BuildContext context) {
+    final formKey = GlobalKey<FormState>();
     final ctrl = TextEditingController();
     String category = 'fact';
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    showModalBottomSheet<void>(
+    showAppBottomSheet<void>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 6, 20, MediaQuery.of(ctx).viewInsets.bottom + 22),
-        child: StatefulBuilder(
-          builder: (ctx, setModalState) => Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: AppColors.emeraldPrimary.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(11),
-                    ),
-                    child: const Icon(
-                      Icons.psychology_rounded,
-                      color: AppColors.emeraldPrimary,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Save Persistent Memory',
-                    style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: ctrl,
-                maxLines: 3,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  hintText: 'e.g. I prefer concise bullet-point answers and work in UTC+6.',
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'Category',
-                style: Theme.of(ctx).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: _categories.where((c) => c != 'all').map((cat) {
-                  final selected = cat == category;
-                  final accent = _categoryColor(cat);
-                  return ChoiceChip(
-                    label: Text(
-                      cat[0].toUpperCase() + cat.substring(1),
-                      style: TextStyle(
-                        fontSize: 12,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AppSheetContainer(
+          icon: Icons.psychology_rounded,
+          title: 'Save Persistent Memory',
+          subtitle: 'Remembered across every future chat & channel',
+          child: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Memory Content',
+                  style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.w600,
-                        color: selected ? Colors.white : null,
                       ),
-                    ),
-                    selected: selected,
-                    selectedColor: accent,
-                    onSelected: (_) => setModalState(() => category = cat),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 18),
-              FilledButton.icon(
-                onPressed: () {
-                  final text = ctrl.text.trim();
-                  if (text.length < 3) return;
-                  context.read<MemoryBloc>().add(
-                        MemoryCreateRequested(
-                          userId: widget.userId,
-                          content: text,
-                          category: category,
-                        ),
-                      );
-                  Navigator.pop(ctx);
-                },
-                icon: const Icon(Icons.check_rounded, size: 18),
-                label: const Text('Save to Second Brain'),
-              ),
-            ],
+                ),
+                const SizedBox(height: 6),
+                TextFormField(
+                  controller: ctrl,
+                  maxLines: 3,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    hintText: 'e.g. I prefer concise bullet-point answers and work in UTC+6.',
+                  ),
+                  validator: (v) {
+                    if (v == null || v.trim().length < 3) {
+                      return 'Please enter at least 3 characters';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Category',
+                  style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: _categories.where((c) => c != 'all').map((cat) {
+                    return AppSheetPillChip(
+                      label: cat[0].toUpperCase() + cat.substring(1),
+                      selected: cat == category,
+                      accent: _categoryColor(cat),
+                      onTap: () => setModalState(() => category = cat),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 20),
+                AppSheetPrimaryButton(
+                  label: 'Save to Second Brain',
+                  icon: Icons.check_rounded,
+                  onPressed: () {
+                    if (!(formKey.currentState?.validate() ?? false)) return;
+                    context.read<MemoryBloc>().add(
+                          MemoryCreateRequested(
+                            userId: widget.userId,
+                            content: ctrl.text.trim(),
+                            category: category,
+                          ),
+                        );
+                    Navigator.pop(ctx);
+                  },
+                ),
+              ],
+            ),
           ),
         ),
       ),

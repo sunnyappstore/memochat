@@ -59,6 +59,15 @@ final class AuthProfileUpdateRequested extends AuthEvent {
   List<Object?> get props => [name, bio];
 }
 
+final class AuthTimezoneUpdateRequested extends AuthEvent {
+  final String timezone;
+
+  const AuthTimezoneUpdateRequested(this.timezone);
+
+  @override
+  List<Object?> get props => [timezone];
+}
+
 final class AuthLogoutRequested extends AuthEvent {
   const AuthLogoutRequested();
 }
@@ -116,6 +125,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthLoginRequested>(_onLogin);
     on<AuthRegisterRequested>(_onRegister);
     on<AuthProfileUpdateRequested>(_onUpdateProfile);
+    on<AuthTimezoneUpdateRequested>(_onUpdateTimezone);
     on<AuthLogoutRequested>(_onLogout);
     on<AuthPurgeAccountRequested>(_onPurge);
   }
@@ -178,6 +188,39 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         AuthAuthenticated(
           updatedUser,
           profileFeedback: 'Profile updated successfully.',
+        ),
+      ),
+      failure: (err) => emit(
+        AuthAuthenticated(
+          current.user,
+          profileError: err.message,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _onUpdateTimezone(
+    AuthTimezoneUpdateRequested event,
+    Emitter<AuthState> emit,
+  ) async {
+    final current = state;
+    if (current is! AuthAuthenticated) return;
+    emit(AuthAuthenticated(current.user, isUpdatingProfile: true));
+    final result = await _authRepository.updateTimezone(event.timezone);
+    result.when(
+      success: (tz) => emit(
+        AuthAuthenticated(
+          UserModel(
+            id: current.user.id,
+            email: current.user.email,
+            name: current.user.name,
+            role: current.user.role,
+            avatarColor: current.user.avatarColor,
+            bio: current.user.bio,
+            timezone: tz,
+            createdAt: current.user.createdAt,
+          ),
+          profileFeedback: 'Timezone updated to $tz',
         ),
       ),
       failure: (err) => emit(

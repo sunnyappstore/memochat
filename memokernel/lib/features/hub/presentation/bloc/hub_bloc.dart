@@ -24,6 +24,13 @@ final class HubTelegramOneClickRequested extends HubEvent {
   List<Object?> get props => [userId];
 }
 
+final class HubCalendarConnectRequested extends HubEvent {
+  final String userId;
+  const HubCalendarConnectRequested(this.userId);
+  @override
+  List<Object?> get props => [userId];
+}
+
 final class HubCalendarSyncRequested extends HubEvent {
   final String userId;
   const HubCalendarSyncRequested(this.userId);
@@ -50,6 +57,56 @@ final class HubRestorePurchasesRequested extends HubEvent {
   const HubRestorePurchasesRequested(this.userId);
   @override
   List<Object?> get props => [userId];
+}
+
+final class HubVaultUploadRequested extends HubEvent {
+  final String userId;
+  final String filename;
+  final String mimeType;
+  final String dataBase64;
+  const HubVaultUploadRequested({
+    required this.userId,
+    required this.filename,
+    required this.mimeType,
+    required this.dataBase64,
+  });
+  @override
+  List<Object?> get props => [userId, filename, mimeType, dataBase64.length];
+}
+
+final class HubVaultDeleteRequested extends HubEvent {
+  final String userId;
+  final String fileId;
+  const HubVaultDeleteRequested({required this.userId, required this.fileId});
+  @override
+  List<Object?> get props => [userId, fileId];
+}
+
+final class HubTransactionCreateRequested extends HubEvent {
+  final String userId;
+  final String type;
+  final double amount;
+  final String currency;
+  final String category;
+  final String note;
+  const HubTransactionCreateRequested({
+    required this.userId,
+    required this.type,
+    required this.amount,
+    required this.currency,
+    required this.category,
+    this.note = '',
+  });
+  @override
+  List<Object?> get props => [userId, type, amount, currency, category, note];
+}
+
+final class HubTransactionDeleteRequested extends HubEvent {
+  final String userId;
+  final String txId;
+  const HubTransactionDeleteRequested({required this.userId, required this.txId});
+  @override
+  List<Object?> get props => [userId, txId];
 }
 
 class HubState extends Equatable {
@@ -97,10 +154,15 @@ class HubBloc extends Bloc<HubEvent, HubState> {
   HubBloc(this._repository, this._revenueCat) : super(const HubState()) {
     on<HubLoadRequested>(_onLoad);
     on<HubTelegramOneClickRequested>(_onTelegramConnect);
+    on<HubCalendarConnectRequested>(_onCalendarConnect);
     on<HubCalendarSyncRequested>(_onCalendarSync);
     on<HubCalendarDisconnectRequested>(_onCalendarDisconnect);
     on<HubUpgradePaywallRequested>(_onUpgradePaywall);
     on<HubRestorePurchasesRequested>(_onRestorePurchases);
+    on<HubVaultUploadRequested>(_onVaultUpload);
+    on<HubVaultDeleteRequested>(_onVaultDelete);
+    on<HubTransactionCreateRequested>(_onTransactionCreate);
+    on<HubTransactionDeleteRequested>(_onTransactionDelete);
   }
 
   Future<void> _onLoad(HubLoadRequested event, Emitter<HubState> emit) async {
@@ -122,6 +184,21 @@ class HubBloc extends Bloc<HubEvent, HubState> {
       success: (deepLink) => emit(state.copyWith(
         launchUrl: deepLink,
         infoMessage: 'Opening Telegram — tap START to sync!',
+      )),
+      failure: (err) => emit(state.copyWith(errorMessage: err.message)),
+    );
+  }
+
+  Future<void> _onCalendarConnect(
+    HubCalendarConnectRequested event,
+    Emitter<HubState> emit,
+  ) async {
+    emit(state.copyWith(clearError: true, clearInfo: true, clearLaunchUrl: true));
+    final res = await _repository.getCalendarAuthUrl(event.userId);
+    res.when(
+      success: (authUrl) => emit(state.copyWith(
+        launchUrl: authUrl,
+        infoMessage: 'Opening Google Calendar authorization...',
       )),
       failure: (err) => emit(state.copyWith(errorMessage: err.message)),
     );
@@ -183,5 +260,75 @@ class HubBloc extends Bloc<HubEvent, HubState> {
     if (restored) {
       add(HubLoadRequested(event.userId));
     }
+  }
+
+  Future<void> _onVaultUpload(
+    HubVaultUploadRequested event,
+    Emitter<HubState> emit,
+  ) async {
+    emit(state.copyWith(isLoading: true, clearError: true, clearInfo: true, clearLaunchUrl: true));
+    final res = await _repository.uploadVaultFile(
+      userId: event.userId,
+      filename: event.filename,
+      mimeType: event.mimeType,
+      dataBase64: event.dataBase64,
+    );
+    await res.when(
+      success: (_) async {
+        emit(state.copyWith(isLoading: false, infoMessage: 'File uploaded to Cloud Vault!'));
+        add(HubLoadRequested(event.userId));
+      },
+      failure: (err) async => emit(state.copyWith(isLoading: false, errorMessage: err.message)),
+    );
+  }
+
+  Future<void> _onVaultDelete(
+    HubVaultDeleteRequested event,
+    Emitter<HubState> emit,
+  ) async {
+    final res = await _repository.deleteVaultFile(event.userId, event.fileId);
+    await res.when(
+      success: (_) async {
+        emit(state.copyWith(infoMessage: 'File deleted from Cloud Vault', clearError: true));
+        add(HubLoadRequested(event.userId));
+      },
+      failure: (err) async => emit(state.copyWith(errorMessage: err.message)),
+    );
+  }
+
+  Future<void> _onTransactionCreate(
+    HubTransactionCreateRequested event,
+    Emitter<HubState> emit,
+  ) async {
+    emit(state.copyWith(isLoading: true, clearError: true, clearInfo: true, clearLaunchUrl: true));
+    final res = await _repository.createTransaction(
+      userId: event.userId,
+      type: event.type,
+      amount: event.amount,
+      currency: event.currency,
+      category: event.category,
+      note: event.note,
+    );
+    await res.when(
+      success: (_) async {
+        emit(state.copyWith(isLoading: false, infoMessage: 'Transaction logged!'));
+        add(HubLoadRequested(event.userId));
+      },
+      failure: (err) async => emit(state.copyWith(isLoading: false, errorMessage: err.message)),
+    );
+  }
+
+  Future<void> _onTransactionDelete(
+    HubTransactionDeleteRequested event,
+    Emitter<HubState> emit,
+  ) async {
+    final res = await _repository.deleteTransaction(event.userId, event.txId);
+    await res.when(
+      success: (_) async {
+        emit(state.copyWith(infoMessage: 'Transaction deleted', clearError: true));
+        add(HubLoadRequested(event.userId));
+      },
+      failure: (err) async => emit(state.copyWith(errorMessage: err.message)),
+    );
   }
 }

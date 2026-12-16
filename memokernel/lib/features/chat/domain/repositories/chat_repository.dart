@@ -9,5 +9,6 @@ abstract interface class ChatRepository {
     required String message,
     String? conversationId,
     String provider = 'gemini',
+    List<ChatAttachmentPayload> attachments = const [],
   });
 }

@@ -35,9 +35,14 @@ final class ChatNewConversationRequested extends ChatEvent {
 final class ChatSendMessageRequested extends ChatEvent {
   final String userId;
   final String message;
-  const ChatSendMessageRequested({required this.userId, required this.message});
+  final List<ChatAttachmentPayload> attachments;
+  const ChatSendMessageRequested({
+    required this.userId,
+    required this.message,
+    this.attachments = const [],
+  });
   @override
-  List<Object?> get props => [userId, message];
+  List<Object?> get props => [userId, message, attachments];
 }
 
 // State
@@ -170,13 +175,19 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     Emitter<ChatState> emit,
   ) async {
     final trimmed = event.message.trim();
-    if (trimmed.isEmpty || state.isSending) return;
+    if ((trimmed.isEmpty && event.attachments.isEmpty) || state.isSending) return;
+
+    final previewLabel = trimmed.isNotEmpty
+        ? (event.attachments.isNotEmpty
+            ? '$trimmed\n📎 ${event.attachments.map((a) => a.filename).join(', ')}'
+            : trimmed)
+        : '📎 ${event.attachments.map((a) => a.filename).join(', ')}';
 
     final optimisticUserMsg = ChatMessageModel(
       id: 'local_${DateTime.now().millisecondsSinceEpoch}',
       conversationId: state.activeConversationId ?? '',
       role: 'user',
-      content: trimmed,
+      content: previewLabel,
       createdAt: DateTime.now().toUtc(),
     );
 
@@ -189,6 +200,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     final result = await _repository.sendMessage(
       message: trimmed,
       conversationId: state.activeConversationId,
+      attachments: event.attachments,
     );
 
     await result.when(

@@ -164,6 +164,22 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<ApiResult<String>> updateTimezone(String timezone) async {
+    try {
+      final data = await _dioClient.patch(
+        ApiEndpoints.updateTimezone,
+        data: {'timezone': timezone.trim()},
+      );
+      final tz = (data['timezone'] as String?)?.trim() ?? timezone.trim();
+      return ApiSuccess(tz);
+    } on ApiException catch (e) {
+      return ApiFailure(e);
+    } catch (e) {
+      return ApiFailure(UnknownNetworkException(message: e.toString()));
+    }
+  }
+
+  @override
   Future<ApiResult<void>> logout() async {
     try {
       await _tokenStorage.clearToken();

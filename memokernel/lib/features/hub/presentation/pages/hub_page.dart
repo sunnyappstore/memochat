@@ -5,11 +5,14 @@ import '../../../../core/config/app_branding.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../shared/bloc/theme_cubit.dart';
+import '../../../../shared/widgets/app_bottom_sheet.dart';
 import '../../../../shared/widgets/state_views.dart';
 import '../../../auth/data/models/user_model.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../bloc/hub_bloc.dart';
+import 'finance_page.dart';
 import 'paywall_page.dart';
+import 'vault_page.dart';
 
 class HubPage extends StatelessWidget {
   final UserModel user;
@@ -49,27 +52,121 @@ class HubPage extends StatelessWidget {
     }
   }
 
+  static const _commonTimezones = [
+    'Asia/Dhaka',
+    'Asia/Kolkata',
+    'Asia/Dubai',
+    'Asia/Singapore',
+    'Asia/Tokyo',
+    'Europe/London',
+    'Europe/Berlin',
+    'America/New_York',
+    'America/Chicago',
+    'America/Los_Angeles',
+    'Australia/Sydney',
+    'UTC',
+  ];
+
+  void _openTimezonePickerSheet(BuildContext context) {
+    String query = '';
+    showAppBottomSheet<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final filtered = _commonTimezones
+              .where((tz) => tz.toLowerCase().contains(query.toLowerCase()))
+              .toList();
+          return AppSheetContainer(
+            icon: Icons.public_rounded,
+            title: 'Select Timezone',
+            subtitle: 'Reminders fire accurately in your local time',
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  decoration: const InputDecoration(
+                    hintText: 'Search city or timezone (e.g. Dhaka)...',
+                    prefixIcon: Icon(Icons.search_rounded, size: 20),
+                  ),
+                  onChanged: (v) => setModalState(() => query = v.trim()),
+                ),
+                const SizedBox(height: 12),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.of(ctx).size.height * 0.38,
+                  ),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 6),
+                    itemBuilder: (_, idx) {
+                      final tz = filtered[idx];
+                      final selected = tz == user.timezone;
+                      return ListTile(
+                        dense: true,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        selected: selected,
+                        leading: Icon(
+                          selected ? Icons.check_circle_rounded : Icons.schedule_rounded,
+                          size: 18,
+                          color: selected ? AppColors.emeraldPrimary : null,
+                        ),
+                        title: Text(
+                          tz,
+                          style: TextStyle(
+                            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                          ),
+                        ),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          context.read<AuthBloc>().add(AuthTimezoneUpdateRequested(tz));
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   void _openEditProfileDialog(BuildContext context) {
     final nameCtrl = TextEditingController(text: user.name);
     final bioCtrl = TextEditingController(text: user.bio);
     final formKey = GlobalKey<FormState>();
 
-    showDialog<void>(
+    showAppBottomSheet<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: const Text('Edit Profile'),
-        content: Form(
+      builder: (ctx) => AppSheetContainer(
+        icon: Icons.person_outline_rounded,
+        title: 'Edit Profile',
+        subtitle: 'Customize how MemoKernel addresses you',
+        child: Form(
           key: formKey,
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Text(
+                'Display Name',
+                style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+              ),
+              const SizedBox(height: 6),
               TextFormField(
                 controller: nameCtrl,
+                autofocus: true,
                 textCapitalization: TextCapitalization.words,
                 decoration: const InputDecoration(
-                  labelText: 'Display Name',
-                  prefixIcon: Icon(Icons.person_outline_rounded),
+                  hintText: 'Your name',
+                  prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
                 ),
                 validator: (v) {
                   if (v == null || v.trim().length < 2) {
@@ -78,62 +175,86 @@ class HubPage extends StatelessWidget {
                   return null;
                 },
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
+              Text(
+                'Bio (Optional)',
+                style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+              ),
+              const SizedBox(height: 6),
               TextFormField(
                 controller: bioCtrl,
                 maxLines: 2,
                 maxLength: 240,
                 decoration: const InputDecoration(
-                  labelText: 'Bio (Optional)',
-                  prefixIcon: Icon(Icons.info_outline_rounded),
+                  hintText: 'Role, goals, or preferences for your AI',
+                  prefixIcon: Icon(Icons.info_outline_rounded, size: 20),
                 ),
+              ),
+              const SizedBox(height: 16),
+              AppSheetPrimaryButton(
+                label: 'Save Changes',
+                icon: Icons.check_rounded,
+                onPressed: () {
+                  if (!(formKey.currentState?.validate() ?? false)) return;
+                  context.read<AuthBloc>().add(
+                        AuthProfileUpdateRequested(
+                          name: nameCtrl.text.trim(),
+                          bio: bioCtrl.text.trim(),
+                        ),
+                      );
+                  Navigator.pop(ctx);
+                },
               ),
             ],
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (!(formKey.currentState?.validate() ?? false)) return;
-              context.read<AuthBloc>().add(
-                    AuthProfileUpdateRequested(
-                      name: nameCtrl.text.trim(),
-                      bio: bioCtrl.text.trim(),
-                    ),
-                  );
-              Navigator.pop(ctx);
-            },
-            child: const Text('Save'),
-          ),
-        ],
       ),
     );
   }
 
   void _confirmGdprErase(BuildContext context) {
-    showDialog<void>(
+    showAppBottomSheet<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: const Text('GDPR Permanent Erasure'),
-        content: const Text(
-          'This will permanently delete your account, memories, reminders, files, and chats. This action cannot be undone.',
+      builder: (ctx) => AppSheetContainer(
+        icon: Icons.warning_amber_rounded,
+        iconColor: AppColors.danger,
+        title: 'GDPR Account Erasure',
+        subtitle: 'Permanent & irreversible data deletion',
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.danger.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.danger.withValues(alpha: 0.25)),
+              ),
+              child: Text(
+                'This will permanently delete your MemoKernel account, persistent memories, reminders, Cloud Vault files, and chat history. This action cannot be undone.',
+                style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(height: 1.45),
+              ),
+            ),
+            const SizedBox(height: 18),
+            AppSheetPrimaryButton(
+              label: 'Permanently Erase Account',
+              icon: Icons.delete_forever_rounded,
+              isDanger: true,
+              onPressed: () {
+                Navigator.pop(ctx);
+                context.read<AuthBloc>().add(const AuthPurgeAccountRequested());
+              },
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Keep My Account'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-            onPressed: () {
-              Navigator.pop(ctx);
-              context.read<AuthBloc>().add(const AuthPurgeAccountRequested());
-            },
-            child: const Text('Erase Everything'),
-          ),
-        ],
       ),
     );
   }
@@ -321,25 +442,31 @@ class HubPage extends StatelessWidget {
                         const SizedBox(height: 14),
                         Row(
                           children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                              decoration: BoxDecoration(
-                                color: isDark ? AppColors.darkInput : const Color(0xFFF3EFE6),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.public_rounded, size: 13, color: inkMuted),
-                                  const SizedBox(width: 5),
-                                  Text(
-                                    user.timezone,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
+                            InkWell(
+                              borderRadius: BorderRadius.circular(999),
+                              onTap: () => _openTimezonePickerSheet(context),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color: isDark ? AppColors.darkInput : const Color(0xFFF3EFE6),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.public_rounded, size: 13, color: inkMuted),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      user.timezone,
+                                      style: theme.textTheme.bodySmall?.copyWith(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(width: 3),
+                                    Icon(Icons.expand_more_rounded, size: 14, color: inkMuted),
+                                  ],
+                                ),
                               ),
                             ),
                             const Spacer(),
@@ -496,7 +623,7 @@ class HubPage extends StatelessWidget {
                   ),
                   const SizedBox(height: 14),
 
-                  // 2-Column Vault & Finance KPI Grid
+                  // 2-Column Vault & Finance KPI Grid (Tappable -> Full Screens)
                   Row(
                     children: [
                       Expanded(
@@ -506,6 +633,17 @@ class HubPage extends StatelessWidget {
                           label: 'Cloud Vault Files',
                           value: '${state.overview.files.length}',
                           isDark: isDark,
+                          onTap: () {
+                            final hubBloc = context.read<HubBloc>();
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => BlocProvider.value(
+                                  value: hubBloc,
+                                  child: VaultPage(userId: user.id),
+                                ),
+                              ),
+                            );
+                          },
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -516,6 +654,17 @@ class HubPage extends StatelessWidget {
                           label: 'Logged Expense',
                           value: '${fin.currency} ${fin.totalExpense.toStringAsFixed(0)}',
                           isDark: isDark,
+                          onTap: () {
+                            final hubBloc = context.read<HubBloc>();
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => BlocProvider.value(
+                                  value: hubBloc,
+                                  child: FinancePage(userId: user.id),
+                                ),
+                              ),
+                            );
+                          },
                         ),
                       ),
                     ],
@@ -692,8 +841,8 @@ class HubPage extends StatelessWidget {
                             ),
                           ],
                         ),
-                        if (cal.connected) ...[
-                          const SizedBox(height: 12),
+                        const SizedBox(height: 12),
+                        if (cal.connected)
                           Row(
                             children: [
                               OutlinedButton.icon(
@@ -712,8 +861,18 @@ class HubPage extends StatelessWidget {
                                 child: const Text('Disconnect'),
                               ),
                             ],
+                          )
+                        else
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: () => context
+                                  .read<HubBloc>()
+                                  .add(HubCalendarConnectRequested(user.id)),
+                              icon: const Icon(Icons.link_rounded, size: 17),
+                              label: const Text('Connect Google Calendar'),
+                            ),
                           ),
-                        ],
                       ],
                     ),
                   ),
@@ -780,6 +939,7 @@ class _HubKpiCard extends StatelessWidget {
   final String label;
   final String value;
   final bool isDark;
+  final VoidCallback? onTap;
 
   const _HubKpiCard({
     required this.icon,
@@ -787,43 +947,62 @@ class _HubKpiCard extends StatelessWidget {
     required this.label,
     required this.value,
     required this.isDark,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+    return Material(
+      color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.13),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 18, color: accent),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
           ),
-          const SizedBox(height: 12),
-          Text(
-            value,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.13),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(icon, size: 18, color: accent),
+                  ),
+                  const Spacer(),
+                  if (onTap != null)
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: isDark ? AppColors.darkInkMuted : AppColors.lightInkMuted,
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                value,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11.5),
+              ),
+            ],
           ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11.5),
-          ),
-        ],
+        ),
       ),
     );
   }
