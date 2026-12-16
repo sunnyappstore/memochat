@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
+  AdminBroadcastLog,
   ChannelLink,
   ChatMessage,
   Conversation,
@@ -49,6 +50,7 @@ interface StoreData {
   calendarConnections: GoogleCalendarConnection[];
   transactions: FinanceTransaction[];
   quizzes: StudyQuiz[];
+  adminBroadcasts?: AdminBroadcastLog[];
 }
 
 function cosineSimilarity(a: number[], b: number[]): number {
@@ -196,6 +198,23 @@ export class LocalJsonVectorStore implements IMemoryStore {
     await this.persist();
     const { passwordHash: _ph, ...profile } = found;
     return profile;
+  }
+
+  async recordAdminBroadcast(
+    input: Omit<AdminBroadcastLog, 'id' | 'createdAt'>
+  ): Promise<AdminBroadcastLog> {
+    const entry: AdminBroadcastLog = {
+      id: `bcast_${crypto.randomUUID()}`,
+      ...input,
+      createdAt: new Date().toISOString(),
+    };
+    this.data.adminBroadcasts = [entry, ...(this.data.adminBroadcasts ?? [])].slice(0, 200);
+    await this.persist();
+    return entry;
+  }
+
+  async listAdminBroadcasts(limit = 50): Promise<AdminBroadcastLog[]> {
+    return (this.data.adminBroadcasts ?? []).slice(0, limit);
   }
 
   async purgeUserData(userId: string): Promise<boolean> {

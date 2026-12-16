@@ -130,6 +130,17 @@ export interface UserRecord extends UserProfile {
   passwordHash: string;
 }
 
+export interface AdminBroadcastLog {
+  id: string;
+  adminEmail: string;
+  target: 'all' | 'free' | 'pro';
+  message: string;
+  matchedCount: number;
+  sentCount: number;
+  failedCount: number;
+  createdAt: string;
+}
+
 export interface Conversation {
   id: string;
   userId: string;

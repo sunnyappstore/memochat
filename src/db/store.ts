@@ -1,4 +1,5 @@
 import {
+  AdminBroadcastLog,
   BillingProvider,
   ChannelLink,
   ChatMessage,
@@ -137,6 +138,8 @@ export interface IMemoryStore {
   ): Promise<UserProfile | null>;
   purgeUserData(userId: string): Promise<boolean>;
   mergeUserData(sourceUserId: string, targetUserId: string): Promise<void>;
+  recordAdminBroadcast(input: Omit<AdminBroadcastLog, 'id' | 'createdAt'>): Promise<AdminBroadcastLog>;
+  listAdminBroadcasts(limit?: number): Promise<AdminBroadcastLog[]>;
 
   // Conversations & Messages
   listConversations(userId: string): Promise<Conversation[]>;

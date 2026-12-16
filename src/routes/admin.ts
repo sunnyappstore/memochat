@@ -338,6 +338,20 @@ export function createAdminRouter(deps: {
     return res.json({ deleted: true, userId: targetUserId });
   });
 
+  api.get('/admin/broadcasts', async (req, res) => {
+    const range = resolveDateRange(req.query.range ?? 'all', req.query.from, req.query.to);
+    const fromMs = range.fromIso ? Date.parse(range.fromIso) : 0;
+    const toMs = Date.parse(range.toIso);
+    const all = await store.listAdminBroadcasts(100);
+    const filtered = range.fromIso
+      ? all.filter((b) => {
+          const t = Date.parse(b.createdAt);
+          return t >= fromMs && t <= toMs;
+        })
+      : all;
+    return res.json({ broadcasts: filtered, total: filtered.length, range });
+  });
+
   api.post('/admin/broadcast/telegram', async (req, res) => {
     const parsed = BroadcastSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -372,7 +386,16 @@ export function createAdminRouter(deps: {
       else failed++;
     }
 
-    return res.json({ ok: true, target, matched, sent, failed });
+    const log = await store.recordAdminBroadcast({
+      adminEmail: req.authUser!.email,
+      target,
+      message,
+      matchedCount: matched,
+      sentCount: sent,
+      failedCount: failed,
+    });
+
+    return res.json({ ok: true, target, matched, sent, failed, log });
   });
 
   api.post('/admin/ops/trigger-reminders', async (_req, res) => {

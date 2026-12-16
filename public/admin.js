@@ -355,9 +355,63 @@ function exportUsersCsv() {
   showToast(`Exported ${state.lastUsers.length} users to CSV`);
 }
 
+async function loadBroadcastHistory() {
+  const data = await api(`/api/admin/broadcasts?${buildRangeQuery()}`);
+  const list = data.broadcasts || [];
+  $('broadcastCountBadge').textContent = `${list.length} sent`;
+  const el = $('broadcastHistoryList');
+  if (!list.length) {
+    el.innerHTML =
+      '<p class="muted-text" style="text-align:center;padding:28px 12px;">No broadcasts sent in this period yet.</p>';
+    return;
+  }
+  el.innerHTML = list
+    .map((b) => {
+      const targetClass = b.target === 'pro' ? 'pill-green' : b.target === 'free' ? 'pill-gold' : 'pill-green';
+      const dateStr = new Date(b.createdAt).toLocaleString();
+      return `
+        <div class="bcast-item">
+          <div class="bcast-item-top">
+            <span class="pill ${targetClass}">${escapeHtml(b.target.toUpperCase())} USERS</span>
+            <span class="bcast-item-meta">${escapeHtml(dateStr)} · ${escapeHtml(b.adminEmail)}</span>
+          </div>
+          <div class="bcast-item-body">${escapeHtml(b.message)}</div>
+          <div class="bcast-item-foot">
+            <div class="bcast-stats">
+              <span class="pill pill-green">✅ Sent: ${b.sentCount}/${b.matchedCount}</span>
+              ${b.failedCount > 0 ? `<span class="pill pill-red">❌ Failed: ${b.failedCount}</span>` : ''}
+            </div>
+            <button class="btn-ghost btn-xs" data-reuse-bcast="${escapeHtml(b.message)}" type="button">↻ Reuse</button>
+          </div>
+        </div>`;
+    })
+    .join('');
+
+  el.querySelectorAll('[data-reuse-bcast]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      $('broadcastMessage').value = btn.dataset.reuseBcast || '';
+      updateBroadcastPreview();
+      showToast('Loaded message into composer');
+    });
+  });
+}
+
+function updateBroadcastPreview() {
+  const raw = $('broadcastMessage').value;
+  $('broadcastCharCount').textContent = `${raw.length} / 2000`;
+  if (!raw.trim()) {
+    $('tgPreviewBubble').textContent = 'Your formatted Telegram message will preview here...';
+    return;
+  }
+  const formatted = escapeHtml(raw)
+    .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[\s(])\*([^*\n]+)\*(?=$|[\s).,!?:;])/gm, '$1<em>$2</em>');
+  $('tgPreviewBubble').innerHTML = formatted;
+}
+
 async function refreshAll() {
   try {
-    await Promise.all([loadOverview(), loadUsers()]);
+    await Promise.all([loadOverview(), loadUsers(), loadBroadcastHistory()]);
   } catch (err) {
     if (err.status === 401 || err.status === 403) {
       localStorage.removeItem(TOKEN_KEY);
@@ -381,7 +435,7 @@ async function bootstrap() {
     state.user = me.user;
     await loadOverview();
     showShell();
-    await loadUsers();
+    await Promise.all([loadUsers(), loadBroadcastHistory()]);
   } catch (err) {
     localStorage.removeItem(TOKEN_KEY);
     state.token = '';
@@ -408,7 +462,7 @@ $('adminLoginForm').addEventListener('submit', async (e) => {
     localStorage.setItem(TOKEN_KEY, res.token);
     await loadOverview();
     showShell();
-    await loadUsers();
+    await Promise.all([loadUsers(), loadBroadcastHistory()]);
   } catch (err) {
     localStorage.removeItem(TOKEN_KEY);
     state.token = '';
@@ -488,6 +542,32 @@ document.querySelectorAll('.filter-pill').forEach((pill) => {
   });
 });
 
+// Audience Cards + Quick Templates + Live Preview
+document.querySelectorAll('.audience-card').forEach((card) => {
+  card.addEventListener('click', () => {
+    $('broadcastTarget').value = card.dataset.target;
+    document.querySelectorAll('.audience-card').forEach((c) => c.classList.toggle('active', c === card));
+  });
+});
+
+const BROADCAST_TEMPLATES = {
+  update: '🚀 **MemoKernel Update is Live!**\n\nEnjoy faster AI memory recall, Cloud Vault previews, and 10 global languages. Update the app today!',
+  offer: '✨ **Unlock MemoKernel Pro**\n\nGet unlimited AI chat, persistent memories, reminders & 10 GB Encrypted Cloud Vault. Upgrade anytime inside the MemoKernel mobile app!',
+  maintenance: '🔧 **Scheduled Maintenance**\n\nMemoKernel will undergo a brief 5-minute upgrade shortly. All your memories & reminders remain 100% safe.',
+};
+
+document.querySelectorAll('.template-pill').forEach((pill) => {
+  pill.addEventListener('click', () => {
+    const tpl = BROADCAST_TEMPLATES[pill.dataset.tpl];
+    if (tpl) {
+      $('broadcastMessage').value = tpl;
+      updateBroadcastPreview();
+    }
+  });
+});
+
+$('broadcastMessage').addEventListener('input', updateBroadcastPreview);
+
 $('broadcastForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const target = $('broadcastTarget').value;
@@ -503,6 +583,8 @@ $('broadcastForm').addEventListener('submit', async (e) => {
     });
     $('broadcastResult').textContent = `Delivered: ${res.sent}/${res.matched} (Failed: ${res.failed})`;
     $('broadcastMessage').value = '';
+    updateBroadcastPreview();
+    await loadBroadcastHistory();
     showToast(`Broadcast sent to ${res.sent} Telegram user(s)`);
   } catch (err) {
     $('broadcastResult').textContent = '';

@@ -185,37 +185,88 @@
           </div>
         </section>
 
-        <!-- SECTION 3: Telegram Broadcast -->
+        <!-- SECTION 3: Telegram Broadcast Studio + History -->
         <section id="secBroadcast" class="sec-panel hidden">
-          <div class="panel-card broadcast-card">
-            <div class="panel-head">
-              <h3>Telegram Broadcast Center</h3>
-              <span class="pill pill-green">Instant Delivery</span>
-            </div>
-            <p class="muted-text">
-              Send product announcements, maintenance alerts, or Pro upgrade offers directly to your Telegram-connected users.
-            </p>
-            <form id="broadcastForm" class="broadcast-form">
-              <label for="broadcastTarget">Target Audience</label>
-              <select id="broadcastTarget">
-                <option value="all">All Telegram-Linked Users</option>
-                <option value="free">Free Users Only (Upgrade Offers)</option>
-                <option value="pro">Pro Subscribers Only</option>
-              </select>
-
-              <label for="broadcastMessage">Message (supports **bold** &amp; *italic*)</label>
-              <textarea
-                id="broadcastMessage"
-                rows="5"
-                required
-                placeholder="e.g. 🚀 New MemoKernel update is live! Voice notes & Cloud Vault are now faster than ever."
-              ></textarea>
-
-              <div class="broadcast-actions">
-                <button id="sendBroadcastBtn" type="submit" class="btn-primary">📣 Send Broadcast Now</button>
-                <span id="broadcastResult" class="broadcast-result"></span>
+          <div class="broadcast-grid">
+            <!-- Left: Composer & Live Preview -->
+            <div class="panel-card">
+              <div class="panel-head">
+                <div>
+                  <h3>Compose Broadcast</h3>
+                  <small class="muted-sub">Send rich announcements directly to Telegram users</small>
+                </div>
+                <span class="pill pill-green">Instant Delivery</span>
               </div>
-            </form>
+
+              <form id="broadcastForm" class="broadcast-form">
+                <label>Target Audience</label>
+                <input id="broadcastTarget" type="hidden" value="all" />
+                <div class="audience-grid">
+                  <button class="audience-card active" data-target="all" type="button">
+                    <span class="aud-icon">🌐</span>
+                    <strong>All Linked</strong>
+                    <small>Every Telegram user</small>
+                  </button>
+                  <button class="audience-card" data-target="free" type="button">
+                    <span class="aud-icon">🎁</span>
+                    <strong>Free Users</strong>
+                    <small>Upgrade offers</small>
+                  </button>
+                  <button class="audience-card" data-target="pro" type="button">
+                    <span class="aud-icon">👑</span>
+                    <strong>Pro Members</strong>
+                    <small>VIP announcements</small>
+                  </button>
+                </div>
+
+                <label>Quick Templates</label>
+                <div class="template-row">
+                  <button class="template-pill" data-tpl="update" type="button">🚀 App Update</button>
+                  <button class="template-pill" data-tpl="offer" type="button">✨ Pro Offer</button>
+                  <button class="template-pill" data-tpl="maintenance" type="button">🔧 Maintenance</button>
+                </div>
+
+                <div class="label-row">
+                  <label for="broadcastMessage">Message (supports **bold** &amp; *italic*)</label>
+                  <span id="broadcastCharCount" class="char-counter">0 / 2000</span>
+                </div>
+                <textarea
+                  id="broadcastMessage"
+                  rows="5"
+                  maxlength="2000"
+                  required
+                  placeholder="Write your announcement here..."
+                ></textarea>
+
+                <!-- Live Telegram Bubble Preview -->
+                <div class="tg-preview-wrap">
+                  <div class="tg-preview-head">
+                    <span>📱 Live Telegram Preview</span>
+                    <small>@memokernel_2026_bot</small>
+                  </div>
+                  <div id="tgPreviewBubble" class="tg-preview-bubble">
+                    Your formatted Telegram message will preview here...
+                  </div>
+                </div>
+
+                <div class="broadcast-actions">
+                  <button id="sendBroadcastBtn" type="submit" class="btn-primary">📣 Send Broadcast Now</button>
+                  <span id="broadcastResult" class="broadcast-result"></span>
+                </div>
+              </form>
+            </div>
+
+            <!-- Right: Broadcast History Timeline -->
+            <div class="panel-card">
+              <div class="panel-head">
+                <div>
+                  <h3>Broadcast History</h3>
+                  <small class="muted-sub">Audit log of all messages sent by admins</small>
+                </div>
+                <span id="broadcastCountBadge" class="pill pill-gold">0 sent</span>
+              </div>
+              <div id="broadcastHistoryList" class="bcast-history-list"></div>
+            </div>
           </div>
         </section>
       </main>

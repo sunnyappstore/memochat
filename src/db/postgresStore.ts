@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import pg from 'pg';
 import {
+  AdminBroadcastLog,
   BillingProvider,
   ChannelLink,
   ChatMessage,
@@ -81,6 +82,18 @@ export class PostgresPgVectorStore implements IMemoryStore {
     );
     await this.pool.query(
       `ALTER TABLE users ADD COLUMN IF NOT EXISTS admin_flags TEXT[] NOT NULL DEFAULT '{}'`
+    );
+    await this.pool.query(
+      `CREATE TABLE IF NOT EXISTS admin_broadcasts (
+         id TEXT PRIMARY KEY,
+         admin_email TEXT NOT NULL,
+         target TEXT NOT NULL,
+         message TEXT NOT NULL,
+         matched_count INT NOT NULL DEFAULT 0,
+         sent_count INT NOT NULL DEFAULT 0,
+         failed_count INT NOT NULL DEFAULT 0,
+         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+       )`
     );
   }
 
@@ -215,6 +228,57 @@ export class PostgresPgVectorStore implements IMemoryStore {
       [nextSuspended, nextFlags, userId]
     );
     return this.getUser(userId);
+  }
+
+  async recordAdminBroadcast(
+    input: Omit<AdminBroadcastLog, 'id' | 'createdAt'>
+  ): Promise<AdminBroadcastLog> {
+    const id = `bcast_${crypto.randomUUID()}`;
+    const { rows } = await this.pool.query(
+      `INSERT INTO admin_broadcasts (id, admin_email, target, message, matched_count, sent_count, failed_count)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING id, admin_email, target, message, matched_count, sent_count, failed_count, created_at`,
+      [
+        id,
+        input.adminEmail,
+        input.target,
+        input.message,
+        input.matchedCount,
+        input.sentCount,
+        input.failedCount,
+      ]
+    );
+    const r = rows[0];
+    return {
+      id: r.id,
+      adminEmail: r.admin_email,
+      target: r.target as AdminBroadcastLog['target'],
+      message: r.message,
+      matchedCount: Number(r.matched_count),
+      sentCount: Number(r.sent_count),
+      failedCount: Number(r.failed_count),
+      createdAt: new Date(r.created_at).toISOString(),
+    };
+  }
+
+  async listAdminBroadcasts(limit = 50): Promise<AdminBroadcastLog[]> {
+    const { rows } = await this.pool.query(
+      `SELECT id, admin_email, target, message, matched_count, sent_count, failed_count, created_at
+       FROM admin_broadcasts
+       ORDER BY created_at DESC
+       LIMIT $1`,
+      [limit]
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      adminEmail: r.admin_email,
+      target: r.target as AdminBroadcastLog['target'],
+      message: r.message,
+      matchedCount: Number(r.matched_count),
+      sentCount: Number(r.sent_count),
+      failedCount: Number(r.failed_count),
+      createdAt: new Date(r.created_at).toISOString(),
+    }));
   }
 
   async purgeUserData(userId: string): Promise<boolean> {
