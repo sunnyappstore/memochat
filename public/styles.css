@@ -1504,6 +1504,81 @@ body {
   color: var(--ink-muted);
 }
 
+/* ---------- Clean Collapsible User Attachment Cards (OCR / Voice / PDF) ---------- */
+.user-msg-caption {
+  margin-bottom: 8px;
+  line-height: 1.5;
+}
+
+.user-att-card {
+  white-space: normal;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+  min-width: 220px;
+}
+
+.user-att-card + .user-att-card {
+  margin-top: 6px;
+}
+
+.user-att-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  font-size: 0.78rem;
+}
+
+.user-att-summary::-webkit-details-marker {
+  display: none;
+}
+
+.user-att-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.user-att-icon {
+  font-size: 0.9rem;
+  flex-shrink: 0;
+}
+
+.user-att-title {
+  font-weight: 600;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-att-toggle {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  color: #f0fdf4;
+  flex-shrink: 0;
+}
+
+.user-att-body {
+  white-space: pre-wrap;
+  padding: 8px 10px 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.14);
+  font-size: 0.76rem;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.92);
+}
+
 /* ---------- Dark Mode Palette (Obsidian Emerald & Warm Gold) ---------- */
 [data-theme='dark'] {
   --bg-canvas: #09110d;

@@ -246,7 +246,11 @@ function renderMessages() {
       metaParts.push(`<span>${m.retrievedMemoryIds.length} memories injected</span>`);
     }
     const bubbleHtml =
-      m.role === 'assistant' && !m.isError ? formatMarkdown(m.content) : escapeHtml(m.content);
+      m.role === 'assistant' && !m.isError
+        ? formatMarkdown(m.content)
+        : m.role === 'user'
+          ? formatUserMessage(m.content)
+          : escapeHtml(m.content);
     row.innerHTML = `
       <div class="msg-bubble">${bubbleHtml}</div>
       ${metaParts.length ? `<div class="msg-meta">${metaParts.join('')}</div>` : ''}
@@ -505,6 +509,49 @@ function renderVaultFileEmbed(fileId) {
     return `<div class="chat-vault-embed"><audio controls src="${safeUrl}" class="chat-vault-audio"></audio><div class="chat-vault-caption"><span class="chat-vault-name">🎵 ${safeName}</span><a class="chat-vault-btn" href="${safeUrl}" target="_blank" rel="noreferrer">Download ↗</a></div></div>`;
   }
   return `<a class="chat-vault-file" href="${safeUrl}" target="_blank" rel="noreferrer"><span class="chat-vault-name">📄 ${safeName}</span><span class="chat-vault-btn">Open ↗</span></a>`;
+}
+
+function formatUserMessage(str) {
+  const raw = String(str ?? '');
+  const markerRegex = /\[(Image\/Photo|PDF Document|Voice Note Transcript)(?::\s*([^\]]+))?\]\n?/g;
+  if (!markerRegex.test(raw)) {
+    return escapeHtml(raw);
+  }
+  markerRegex.lastIndex = 0;
+  const matches = [];
+  let match;
+  while ((match = markerRegex.exec(raw)) !== null) {
+    matches.push({
+      index: match.index,
+      end: match.index + match[0].length,
+      kind: match[1],
+      name: (match[2] || '').trim(),
+    });
+  }
+
+  const caption = raw.slice(0, matches[0].index).trim();
+  const parts = [];
+  if (caption) {
+    parts.push(`<div class="user-msg-caption">${escapeHtml(caption)}</div>`);
+  }
+
+  for (let i = 0; i < matches.length; i++) {
+    const cur = matches[i];
+    const nextStart = i + 1 < matches.length ? matches[i + 1].index : raw.length;
+    const body = raw.slice(cur.end, nextStart).trim();
+    const isVoice = cur.kind === 'Voice Note Transcript';
+    const isPdf = cur.kind === 'PDF Document';
+    const icon = isVoice ? '🎤' : isPdf ? '📄' : '🖼️';
+    const title = cur.name || (isVoice ? 'Voice Note' : isPdf ? 'PDF Document' : 'Attached Photo');
+    const toggleLabel = isVoice ? 'Transcript' : 'AI Summary';
+    const formattedBody = formatMarkdown(body).replace(/^\s*\*\s+/gm, '• ');
+
+    parts.push(
+      `<details class="user-att-card"><summary class="user-att-summary"><span class="user-att-left"><span class="user-att-icon">${icon}</span><span class="user-att-title">${escapeHtml(title)}</span></span><span class="user-att-toggle">${toggleLabel} ▾</span></summary>${formattedBody ? `<div class="user-att-body">${formattedBody}</div>` : ''}</details>`
+    );
+  }
+
+  return parts.join('');
 }
 
 function formatMarkdown(str) {
