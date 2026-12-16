@@ -486,12 +486,21 @@ class _RemindersPageState extends State<RemindersPage> {
                                       ),
                                       const Spacer(),
                                       IconButton(
-                                        onPressed: () => context.read<ReminderBloc>().add(
-                                              ReminderCancelRequested(
-                                                userId: widget.userId,
-                                                reminderId: r.id,
-                                              ),
-                                            ),
+                                        onPressed: () async {
+                                          final ok = await showConfirmDeleteSheet(
+                                            context: context,
+                                            title: context.l10n('confirm_delete_reminder'),
+                                            message: r.title,
+                                          );
+                                          if (ok && context.mounted) {
+                                            context.read<ReminderBloc>().add(
+                                                  ReminderCancelRequested(
+                                                    userId: widget.userId,
+                                                    reminderId: r.id,
+                                                  ),
+                                                );
+                                          }
+                                        },
                                         icon: Icon(
                                           Icons.delete_outline_rounded,
                                           size: 19,

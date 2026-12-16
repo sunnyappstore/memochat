@@ -351,12 +351,21 @@ class _MemoriesPageState extends State<MemoriesPage> {
                                 constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                                 padding: EdgeInsets.zero,
                                 tooltip: 'Delete Memory',
-                                onPressed: () => context.read<MemoryBloc>().add(
-                                      MemoryDeleteRequested(
-                                        userId: widget.userId,
-                                        memoryId: m.id as String,
-                                      ),
-                                    ),
+                                onPressed: () async {
+                                  final ok = await showConfirmDeleteSheet(
+                                    context: context,
+                                    title: context.l10n('confirm_delete_memory'),
+                                    message: m.content as String,
+                                  );
+                                  if (ok && context.mounted) {
+                                    context.read<MemoryBloc>().add(
+                                          MemoryDeleteRequested(
+                                            userId: widget.userId,
+                                            memoryId: m.id as String,
+                                          ),
+                                        );
+                                  }
+                                },
                               ),
                             ],
                           ),

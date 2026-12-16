@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/l10n/app_localizations.dart';
 import '../../core/theme/app_colors.dart';
 
 /// Opens a consistent, keyboard-aware flagship bottom sheet across the entire app.
@@ -303,4 +304,55 @@ class AppSheetPillChip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Reusable confirmation bottom sheet to prevent accidental deletions.
+Future<bool> showConfirmDeleteSheet({
+  required BuildContext context,
+  required String title,
+  required String message,
+  String? confirmLabel,
+}) async {
+  final result = await showAppBottomSheet<bool>(
+    context: context,
+    builder: (ctx) => AppSheetContainer(
+      icon: Icons.delete_outline_rounded,
+      iconColor: AppColors.danger,
+      title: title,
+      subtitle: ctx.l10n('confirm_delete_sub'),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.danger.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.danger.withValues(alpha: 0.24)),
+            ),
+            child: Text(
+              message,
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(height: 1.45),
+            ),
+          ),
+          const SizedBox(height: 18),
+          AppSheetPrimaryButton(
+            label: confirmLabel ?? ctx.l10n('confirm_delete_btn'),
+            icon: Icons.delete_outline_rounded,
+            isDanger: true,
+            onPressed: () => Navigator.pop(ctx, true),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(ctx.l10n('cancel')),
+          ),
+        ],
+      ),
+    ),
+  );
+  return result == true;
 }

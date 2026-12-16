@@ -307,12 +307,22 @@ class FinancePage extends StatelessWidget {
                                     ),
                                   ),
                                   IconButton(
-                                    onPressed: () => context.read<HubBloc>().add(
-                                          HubTransactionDeleteRequested(
-                                            userId: userId,
-                                            txId: tx.id,
-                                          ),
-                                        ),
+                                    onPressed: () async {
+                                      final ok = await showConfirmDeleteSheet(
+                                        context: context,
+                                        title: context.l10n('confirm_delete_tx'),
+                                        message:
+                                            '${tx.currency} ${tx.amount.toStringAsFixed(2)} · ${tx.category}${tx.note.isNotEmpty ? ' — ${tx.note}' : ''}',
+                                      );
+                                      if (ok && context.mounted) {
+                                        context.read<HubBloc>().add(
+                                              HubTransactionDeleteRequested(
+                                                userId: userId,
+                                                txId: tx.id,
+                                              ),
+                                            );
+                                      }
+                                    },
                                     icon: Icon(
                                       Icons.delete_outline_rounded,
                                       size: 18,

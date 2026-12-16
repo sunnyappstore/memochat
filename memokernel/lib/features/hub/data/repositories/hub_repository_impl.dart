@@ -11,28 +11,48 @@ class HubRepositoryImpl implements HubRepository {
 
   HubRepositoryImpl(this._dioClient);
 
+  Future<Map<String, dynamic>?> _safeGet(String path) async {
+    try {
+      return await _dioClient.get(path);
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   Future<ApiResult<HubOverviewModel>> loadHub(String userId) async {
     try {
       final results = await Future.wait([
-        _dioClient.get(ApiEndpoints.channels(userId)),
-        _dioClient.get(ApiEndpoints.subscription(userId)),
-        _dioClient.get(ApiEndpoints.calendarStatus(userId)),
-        _dioClient.get(ApiEndpoints.files(userId)),
-        _dioClient.get(ApiEndpoints.finance(userId)),
+        _safeGet(ApiEndpoints.channels(userId)),
+        _safeGet(ApiEndpoints.subscription(userId)),
+        _safeGet(ApiEndpoints.calendarStatus(userId)),
+        _safeGet(ApiEndpoints.files(userId)),
+        _safeGet(ApiEndpoints.finance(userId)),
       ]);
+
+      if (results.every((r) => r == null)) {
+        return const ApiFailure(
+          ServerException(message: 'Unable to reach server. Pull down to retry.'),
+        );
+      }
+
+      final chData = results[0] ?? const <String, dynamic>{};
+      final subData = results[1] ?? const <String, dynamic>{};
+      final calData = results[2] ?? const <String, dynamic>{};
+      final filesData = results[3] ?? const <String, dynamic>{};
+      final finData = results[4] ?? const <String, dynamic>{};
 
       return ApiSuccess(
         HubOverviewModel(
-          channels: JsonParsers.safeList(results[0]['channels'], ChannelLinkModel.fromJson),
+          channels: JsonParsers.safeList(chData['channels'], ChannelLinkModel.fromJson),
           subscription: SubscriptionModel.fromJson(
-            JsonParsers.safeMap(results[1]['subscription']),
+            JsonParsers.safeMap(subData['subscription']),
           ),
-          calendar: CalendarStatusModel.fromJson(results[2]),
-          files: JsonParsers.safeList(results[3]['files'], VaultFileModel.fromJson),
-          finance: FinanceSummaryModel.fromJson(JsonParsers.safeMap(results[4]['summary'])),
+          calendar: CalendarStatusModel.fromJson(calData),
+          files: JsonParsers.safeList(filesData['files'], VaultFileModel.fromJson),
+          finance: FinanceSummaryModel.fromJson(JsonParsers.safeMap(finData['summary'])),
           transactions: JsonParsers.safeList(
-            results[4]['transactions'],
+            finData['transactions'],
             FinanceTransactionModel.fromJson,
           ),
         ),

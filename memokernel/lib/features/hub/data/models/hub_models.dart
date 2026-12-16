@@ -235,6 +235,24 @@ class HubOverviewModel extends Equatable {
     this.transactions = const [],
   });
 
+  HubOverviewModel copyWith({
+    List<ChannelLinkModel>? channels,
+    SubscriptionModel? subscription,
+    CalendarStatusModel? calendar,
+    List<VaultFileModel>? files,
+    FinanceSummaryModel? finance,
+    List<FinanceTransactionModel>? transactions,
+  }) {
+    return HubOverviewModel(
+      channels: channels ?? this.channels,
+      subscription: subscription ?? this.subscription,
+      calendar: calendar ?? this.calendar,
+      files: files ?? this.files,
+      finance: finance ?? this.finance,
+      transactions: transactions ?? this.transactions,
+    );
+  }
+
   @override
   List<Object?> get props => [channels, subscription, calendar, files, finance, transactions];
 }

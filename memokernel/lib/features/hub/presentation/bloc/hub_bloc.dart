@@ -176,9 +176,40 @@ class HubBloc extends Bloc<HubEvent, HubState> {
   Future<void> _onLoad(HubLoadRequested event, Emitter<HubState> emit) async {
     emit(state.copyWith(isLoading: true, clearError: true, clearInfo: true, clearLaunchUrl: true));
     final res = await _repository.loadHub(event.userId);
+    final rcPro = await _revenueCat.isProActive();
     res.when(
-      success: (overview) => emit(state.copyWith(overview: overview, isLoading: false)),
-      failure: (err) => emit(state.copyWith(isLoading: false, errorMessage: err.message)),
+      success: (overview) {
+        var resolved = overview;
+        // If RevenueCat SDK confirms active Pro (e.g. webhook still in flight or test store),
+        // reflect Pro immediately so Hub never flickers back to Free.
+        if (!overview.subscription.isPro && rcPro) {
+          resolved = overview.copyWith(
+            subscription: const SubscriptionModel(
+              plan: 'pro_monthly',
+              status: 'active',
+              provider: 'revenuecat',
+            ),
+          );
+        }
+        emit(state.copyWith(overview: resolved, isLoading: false));
+      },
+      failure: (err) {
+        var fallbackOverview = state.overview;
+        if (!fallbackOverview.subscription.isPro && rcPro) {
+          fallbackOverview = fallbackOverview.copyWith(
+            subscription: const SubscriptionModel(
+              plan: 'pro_monthly',
+              status: 'active',
+              provider: 'revenuecat',
+            ),
+          );
+        }
+        emit(state.copyWith(
+          overview: fallbackOverview,
+          isLoading: false,
+          errorMessage: err.message,
+        ));
+      },
     );
   }
 

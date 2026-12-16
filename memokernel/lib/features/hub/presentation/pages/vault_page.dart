@@ -10,6 +10,7 @@ import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/network/api_endpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/responsive.dart';
+import '../../../../shared/widgets/app_bottom_sheet.dart';
 import '../../../../shared/widgets/state_views.dart';
 import '../bloc/hub_bloc.dart';
 
@@ -314,12 +315,21 @@ class VaultPage extends StatelessWidget {
                                         tooltip: 'Open File',
                                       ),
                                       IconButton(
-                                        onPressed: () => context.read<HubBloc>().add(
-                                              HubVaultDeleteRequested(
-                                                userId: userId,
-                                                fileId: f.id,
-                                              ),
-                                            ),
+                                        onPressed: () async {
+                                          final ok = await showConfirmDeleteSheet(
+                                            context: context,
+                                            title: context.l10n('confirm_delete_file'),
+                                            message: f.filename,
+                                          );
+                                          if (ok && context.mounted) {
+                                            context.read<HubBloc>().add(
+                                                  HubVaultDeleteRequested(
+                                                    userId: userId,
+                                                    fileId: f.id,
+                                                  ),
+                                                );
+                                          }
+                                        },
                                         icon: Icon(
                                           Icons.delete_outline_rounded,
                                           size: 19,
