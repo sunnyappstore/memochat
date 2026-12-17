@@ -111,6 +111,12 @@ export function createAuthRouter(deps: {
   const api = Router();
   const { store, cache } = deps;
 
+  api.get('/auth/config', (_req, res) => {
+    return res.json({
+      googleClientId: config.GOOGLE_CLIENT_ID.trim() || null,
+    });
+  });
+
   api.post('/auth/register', async (req, res) => {
     const parsed = RegisterSchema.safeParse(req.body);
     if (!parsed.success) {

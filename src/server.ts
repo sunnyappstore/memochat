@@ -122,7 +122,12 @@ export async function createApp(customStore?: IMemoryStore) {
     (helmet as unknown as { default?: (opts?: Record<string, unknown>) => express.RequestHandler })
       .default ??
     (helmet as unknown as (opts?: Record<string, unknown>) => express.RequestHandler);
-  app.use(helmetMiddleware({ contentSecurityPolicy: false }));
+  app.use(
+    helmetMiddleware({
+      contentSecurityPolicy: false,
+      crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+    })
+  );
   app.use(cors());
   app.use(
     express.json({

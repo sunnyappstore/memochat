@@ -76,7 +76,175 @@ function setAuthMode(mode) {
   $('nameFieldGroup').classList.toggle('hidden', mode === 'login');
   $('authName').required = mode === 'register';
   $('authSubmitBtn').textContent = mode === 'login' ? 'Sign In' : 'Create Account';
+  const forgotLink = $('forgotPasswordLink');
+  if (forgotLink) forgotLink.classList.toggle('hidden', mode === 'register');
   $('authError').classList.add('hidden');
+  const okEl = $('authSuccess');
+  if (okEl) okEl.classList.add('hidden');
+  closeForgotPassword();
+}
+
+let forgotCodeSent = false;
+
+function openForgotPassword() {
+  forgotCodeSent = false;
+  $('authForm').classList.add('hidden');
+  const gSec = $('googleAuthSection');
+  if (gSec) gSec.classList.add('hidden');
+  document.querySelector('.auth-tabs')?.classList.add('hidden');
+  $('forgotPasswordPanel').classList.remove('hidden');
+  $('forgotEmail').value = $('authEmail').value.trim();
+  $('forgotEmail').disabled = false;
+  $('forgotCodeStep').classList.add('hidden');
+  $('forgotCodeStep').style.display = 'none';
+  $('forgotCode').value = '';
+  $('forgotNewPassword').value = '';
+  $('forgotConfirmPassword').value = '';
+  $('forgotInfo').classList.add('hidden');
+  $('forgotError').classList.add('hidden');
+  $('forgotSubtitle').textContent = 'Enter your email address and we will send a 6-digit verification code.';
+  $('forgotActionBtn').textContent = 'Send Reset Code';
+  $('forgotActionBtn').disabled = false;
+}
+
+function closeForgotPassword() {
+  const panel = $('forgotPasswordPanel');
+  if (!panel || panel.classList.contains('hidden')) return;
+  panel.classList.add('hidden');
+  $('authForm').classList.remove('hidden');
+  document.querySelector('.auth-tabs')?.classList.remove('hidden');
+  if (state.googleClientId) {
+    $('googleAuthSection')?.classList.remove('hidden');
+  }
+}
+
+async function handleForgotAction() {
+  const infoEl = $('forgotInfo');
+  const errEl = $('forgotError');
+  const btn = $('forgotActionBtn');
+  infoEl.classList.add('hidden');
+  errEl.classList.add('hidden');
+
+  const email = $('forgotEmail').value.trim();
+  if (!email || !email.includes('@')) {
+    errEl.textContent = 'Please enter a valid email address.';
+    errEl.classList.remove('hidden');
+    return;
+  }
+
+  btn.disabled = true;
+  try {
+    if (!forgotCodeSent) {
+      btn.textContent = 'Sending...';
+      const data = await apiFetch('/api/auth/forgot-password', {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      });
+      forgotCodeSent = true;
+      $('forgotEmail').disabled = true;
+      $('forgotCodeStep').classList.remove('hidden');
+      $('forgotCodeStep').style.display = 'flex';
+      $('forgotSubtitle').textContent = 'Enter the 6-digit code sent to your email and choose a new password.';
+      infoEl.textContent = data.message || 'If an account exists for this email, a 6-digit reset code has been sent.';
+      infoEl.classList.remove('hidden');
+      btn.textContent = 'Update Password';
+    } else {
+      const code = $('forgotCode').value.trim();
+      const newPassword = $('forgotNewPassword').value;
+      const confirmPassword = $('forgotConfirmPassword').value;
+      if (!/^\d{6}$/.test(code)) {
+        throw new Error('Please enter the 6-digit verification code.');
+      }
+      if (newPassword.length < 8) {
+        throw new Error('Password must be at least 8 characters.');
+      }
+      if (newPassword !== confirmPassword) {
+        throw new Error('Passwords do not match.');
+      }
+      btn.textContent = 'Updating...';
+      await apiFetch('/api/auth/reset-password', {
+        method: 'POST',
+        body: JSON.stringify({ email, code, newPassword }),
+      });
+      $('authEmail').value = email;
+      $('authPassword').value = '';
+      closeForgotPassword();
+      const okEl = $('authSuccess');
+      if (okEl) {
+        okEl.textContent = 'Password updated successfully! You can now sign in.';
+        okEl.classList.remove('hidden');
+      }
+    }
+  } catch (err) {
+    errEl.textContent = err.message || 'Request failed. Please try again.';
+    errEl.classList.remove('hidden');
+    btn.textContent = forgotCodeSent ? 'Update Password' : 'Send Reset Code';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function handleGoogleCredential(response) {
+  const errEl = $('authError');
+  errEl.classList.add('hidden');
+  if (!response?.credential) return;
+  try {
+    const data = await apiFetch('/api/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({
+        idToken: response.credential,
+        timezone: getBrowserTimezone(),
+      }),
+    });
+    state.token = data.token;
+    state.user = data.user;
+    localStorage.setItem(TOKEN_KEY, data.token);
+    await enterWorkspace();
+  } catch (err) {
+    errEl.textContent = err.message || 'Google sign-in failed. Please try again.';
+    errEl.classList.remove('hidden');
+  }
+}
+
+async function initGoogleSignIn() {
+  try {
+    const cfg = await apiFetch('/api/auth/config');
+    if (!cfg?.googleClientId) return;
+    state.googleClientId = cfg.googleClientId;
+
+    const renderBtn = () => {
+      if (!window.google?.accounts?.id) return false;
+      window.google.accounts.id.initialize({
+        client_id: cfg.googleClientId,
+        callback: handleGoogleCredential,
+      });
+      const target = $('googleSignInBtn');
+      if (target) {
+        target.innerHTML = '';
+        window.google.accounts.id.renderButton(target, {
+          theme: document.documentElement.getAttribute('data-theme') === 'dark' ? 'filled_black' : 'outline',
+          size: 'large',
+          shape: 'rectangular',
+          text: 'continue_with',
+          width: Math.min(340, target.parentElement?.clientWidth || 320),
+        });
+      }
+      if ($('forgotPasswordPanel')?.classList.contains('hidden')) {
+        $('googleAuthSection')?.classList.remove('hidden');
+      }
+      return true;
+    };
+
+    if (!renderBtn()) {
+      let attempts = 0;
+      const timer = setInterval(() => {
+        attempts++;
+        if (renderBtn() || attempts > 30) clearInterval(timer);
+      }, 250);
+    }
+  } catch {
+    // Google Sign-In stays hidden if server config is unavailable
+  }
 }
 
 function getBrowserTimezone() {
@@ -571,6 +739,9 @@ function formatMarkdown(str) {
 $('tabLogin').addEventListener('click', () => setAuthMode('login'));
 $('tabRegister').addEventListener('click', () => setAuthMode('register'));
 $('authForm').addEventListener('submit', handleAuthSubmit);
+$('forgotPasswordLink')?.addEventListener('click', openForgotPassword);
+$('backToLoginBtn')?.addEventListener('click', closeForgotPassword);
+$('forgotActionBtn')?.addEventListener('click', handleForgotAction);
 $('logoutBtn').addEventListener('click', signOut);
 $('newChatBtn').addEventListener('click', createNewConversation);
 $('chatForm').addEventListener('submit', handleChatSubmit);
@@ -1446,6 +1617,7 @@ $('voiceRecordBtn')?.addEventListener('click', async () => {
 
 // Boot
 async function boot() {
+  initGoogleSignIn();
   if (!state.token) {
     $('authGate').classList.remove('hidden');
     return;

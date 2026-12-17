@@ -14,6 +14,7 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/styles.css" />
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
   </head>
   <body>
     <!-- Consumer Landing & Authentication Gate -->
@@ -82,7 +83,10 @@
               <input id="authEmail" type="email" required placeholder="you@company.com" autocomplete="email" />
             </div>
             <div class="field-group">
-              <label for="authPassword" data-i18n="password_label">Password</label>
+              <div class="field-label-row">
+                <label for="authPassword" data-i18n="password_label">Password</label>
+                <button id="forgotPasswordLink" type="button" class="auth-link-btn">Forgot password?</button>
+              </div>
               <input
                 id="authPassword"
                 type="password"
@@ -92,9 +96,47 @@
                 autocomplete="current-password"
               />
             </div>
+            <div id="authSuccess" class="auth-success hidden"></div>
             <div id="authError" class="auth-error hidden"></div>
             <button id="authSubmitBtn" type="submit" class="btn-primary full-width">Sign In</button>
           </form>
+
+          <div id="googleAuthSection" class="google-auth-section hidden">
+            <div class="auth-divider"><span>OR</span></div>
+            <div id="googleSignInBtn" class="google-signin-wrap"></div>
+          </div>
+
+          <!-- 2-Step Forgot Password Panel -->
+          <div id="forgotPasswordPanel" class="auth-form hidden">
+            <div class="field-label-row" style="margin-bottom:4px;">
+              <strong style="font-size:1rem;">Reset Password</strong>
+              <button id="backToLoginBtn" type="button" class="auth-link-btn">← Back to Sign In</button>
+            </div>
+            <p id="forgotSubtitle" style="margin:0 0 10px;font-size:0.84rem;color:var(--ink-muted);">
+              Enter your email address and we will send a 6-digit verification code.
+            </p>
+            <div class="field-group">
+              <label for="forgotEmail">Email Address</label>
+              <input id="forgotEmail" type="email" placeholder="you@company.com" autocomplete="email" />
+            </div>
+            <div id="forgotCodeStep" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+              <div class="field-group">
+                <label for="forgotCode">6-Digit Verification Code</label>
+                <input id="forgotCode" type="text" inputmode="numeric" maxlength="6" placeholder="123456" />
+              </div>
+              <div class="field-group">
+                <label for="forgotNewPassword">New Password</label>
+                <input id="forgotNewPassword" type="password" minlength="8" placeholder="Minimum 8 characters" autocomplete="new-password" />
+              </div>
+              <div class="field-group">
+                <label for="forgotConfirmPassword">Confirm New Password</label>
+                <input id="forgotConfirmPassword" type="password" minlength="8" placeholder="Re-enter new password" autocomplete="new-password" />
+              </div>
+            </div>
+            <div id="forgotInfo" class="auth-success hidden"></div>
+            <div id="forgotError" class="auth-error hidden"></div>
+            <button id="forgotActionBtn" type="button" class="btn-primary full-width">Send Reset Code</button>
+          </div>
 
           <div class="auth-footer">
             <span>Protected by Bearer JWT · Strict Tenant Isolation · GDPR Ready</span>
