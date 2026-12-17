@@ -95,6 +95,14 @@ export class PostgresPgVectorStore implements IMemoryStore {
          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
        )`
     );
+    await this.pool.query(
+      `CREATE TABLE IF NOT EXISTS password_reset_codes (
+         email TEXT PRIMARY KEY,
+         code_hash TEXT NOT NULL,
+         expires_at TIMESTAMPTZ NOT NULL,
+         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+       )`
+    );
   }
 
   async createUser(input: CreateUserInput): Promise<UserProfile> {
@@ -193,6 +201,39 @@ export class PostgresPgVectorStore implements IMemoryStore {
     const { rowCount } = await this.pool.query(
       'UPDATE users SET timezone = $1, updated_at = NOW() WHERE id = $2',
       [timezone.trim(), userId]
+    );
+    return (rowCount ?? 0) > 0;
+  }
+
+  async updateUserPassword(userId: string, passwordHash: string): Promise<boolean> {
+    const { rowCount } = await this.pool.query(
+      'UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2',
+      [passwordHash, userId]
+    );
+    return (rowCount ?? 0) > 0;
+  }
+
+  async savePasswordResetCode(email: string, codeHash: string, expiresAt: string): Promise<void> {
+    const normalized = email.trim().toLowerCase();
+    await this.pool.query(
+      `INSERT INTO password_reset_codes (email, code_hash, expires_at, created_at)
+       VALUES ($1, $2, $3, NOW())
+       ON CONFLICT (email) DO UPDATE
+         SET code_hash = EXCLUDED.code_hash,
+             expires_at = EXCLUDED.expires_at,
+             created_at = NOW()`,
+      [normalized, codeHash, expiresAt]
+    );
+  }
+
+  async consumePasswordResetCode(email: string, codeHash: string): Promise<boolean> {
+    const normalized = email.trim().toLowerCase();
+    const { rowCount } = await this.pool.query(
+      `DELETE FROM password_reset_codes
+       WHERE LOWER(email) = LOWER($1)
+         AND code_hash = $2
+         AND expires_at > NOW()`,
+      [normalized, codeHash]
     );
     return (rowCount ?? 0) > 0;
   }

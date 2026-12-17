@@ -65,10 +65,15 @@ const RawEnvSchema = z.object({
   REVENUECAT_WEBHOOK_SECRET: z.string().optional().default(''),
   REVENUECAT_PRO_MONTHLY_PRODUCT_ID: z.string().default('memokernel_pro_monthly'),
   REVENUECAT_PRO_YEARLY_PRODUCT_ID: z.string().default('memokernel_pro_yearly'),
-  // Google Calendar 2-Way Sync (OAuth 2.0)
+  // Google Calendar 2-Way Sync & Google Sign-In (OAuth 2.0)
   GOOGLE_CLIENT_ID: z.string().optional().default(''),
+  GOOGLE_ANDROID_CLIENT_ID: z.string().optional().default(''),
+  GOOGLE_IOS_CLIENT_ID: z.string().optional().default(''),
   GOOGLE_CLIENT_SECRET: z.string().optional().default(''),
   GOOGLE_REDIRECT_URI: z.string().optional().default(''),
+  // Transactional Email (Resend HTTP API — Password Reset OTPs)
+  RESEND_API_KEY: z.string().optional().default(''),
+  EMAIL_FROM: z.string().default('MemoKernel <onboarding@resend.dev>'),
 });
 
 export function parseConfig(env: NodeJS.ProcessEnv = process.env) {

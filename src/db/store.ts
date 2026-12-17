@@ -128,6 +128,9 @@ export interface IMemoryStore {
   getUserByEmail(email: string): Promise<UserRecord | null>;
   listUsers(): Promise<UserProfile[]>;
   updateUserTimezone(userId: string, timezone: string): Promise<boolean>;
+  updateUserPassword(userId: string, passwordHash: string): Promise<boolean>;
+  savePasswordResetCode(email: string, codeHash: string, expiresAt: string): Promise<void>;
+  consumePasswordResetCode(email: string, codeHash: string): Promise<boolean>;
   updateUserProfile(
     userId: string,
     updates: { name?: string; bio?: string }

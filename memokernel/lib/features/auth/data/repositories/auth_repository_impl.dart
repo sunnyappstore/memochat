@@ -1,3 +1,5 @@
+import 'package:google_sign_in/google_sign_in.dart';
+import '../../../../core/config/app_branding.dart';
 import '../../../../core/network/api_endpoints.dart';
 import '../../../../core/network/api_exceptions.dart';
 import '../../../../core/network/api_result.dart';
@@ -11,14 +13,23 @@ class AuthRepositoryImpl implements AuthRepository {
   final DioClient _dioClient;
   final TokenStorage _tokenStorage;
   final RevenueCatService _revenueCat;
+  final GoogleSignIn _googleSignIn;
 
   AuthRepositoryImpl({
     required DioClient dioClient,
     required TokenStorage tokenStorage,
     required RevenueCatService revenueCat,
+    GoogleSignIn? googleSignIn,
   })  : _dioClient = dioClient,
         _tokenStorage = tokenStorage,
-        _revenueCat = revenueCat;
+        _revenueCat = revenueCat,
+        _googleSignIn = googleSignIn ??
+            GoogleSignIn(
+              scopes: const ['email', 'profile'],
+              serverClientId: AppBranding.googleServerClientId.isNotEmpty
+                  ? AppBranding.googleServerClientId
+                  : null,
+            );
 
   @override
   Future<ApiResult<UserModel?>> checkSession() async {
@@ -135,6 +146,89 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<ApiResult<AuthSessionModel>> loginWithGoogle({String? timezone}) async {
+    try {
+      final account = await _googleSignIn.signIn();
+      if (account == null) {
+        return const ApiFailure(
+          ValidationException(message: 'Google sign-in was cancelled.'),
+        );
+      }
+      final googleAuth = await account.authentication;
+      final idToken = googleAuth.idToken;
+      if (idToken == null || idToken.isEmpty) {
+        return const ApiFailure(
+          ServerException(
+            message: 'Unable to obtain Google ID token. Please verify Google Sign-In configuration.',
+          ),
+        );
+      }
+      final data = await _dioClient.post(
+        ApiEndpoints.googleAuth,
+        data: {
+          'idToken': idToken,
+          if (timezone != null && timezone.isNotEmpty) 'timezone': timezone,
+        },
+      );
+      final session = AuthSessionModel.fromJson(data);
+      if (session.token.isEmpty || session.user.id.isEmpty) {
+        return const ApiFailure(
+          ServerException(message: 'Invalid Google sign-in response from server.'),
+        );
+      }
+      await _tokenStorage.saveToken(session.token);
+      await _revenueCat.logInUser(session.user.id);
+      return ApiSuccess(session);
+    } on ApiException catch (e) {
+      return ApiFailure(e);
+    } catch (e) {
+      return ApiFailure(UnknownNetworkException(message: e.toString()));
+    }
+  }
+
+  @override
+  Future<ApiResult<String>> requestPasswordReset({required String email}) async {
+    try {
+      final data = await _dioClient.post(
+        ApiEndpoints.forgotPassword,
+        data: {'email': email.trim()},
+      );
+      final msg = (data['message'] as String?)?.trim() ??
+          'If an account exists for this email, a 6-digit reset code has been sent.';
+      return ApiSuccess(msg);
+    } on ApiException catch (e) {
+      return ApiFailure(e);
+    } catch (e) {
+      return ApiFailure(UnknownNetworkException(message: e.toString()));
+    }
+  }
+
+  @override
+  Future<ApiResult<String>> confirmPasswordReset({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    try {
+      final data = await _dioClient.post(
+        ApiEndpoints.resetPassword,
+        data: {
+          'email': email.trim(),
+          'code': code.trim(),
+          'newPassword': newPassword,
+        },
+      );
+      final msg = (data['message'] as String?)?.trim() ??
+          'Password updated successfully. You can now sign in.';
+      return ApiSuccess(msg);
+    } on ApiException catch (e) {
+      return ApiFailure(e);
+    } catch (e) {
+      return ApiFailure(UnknownNetworkException(message: e.toString()));
+    }
+  }
+
+  @override
   Future<ApiResult<UserModel>> updateProfile({
     required String name,
     String? bio,
@@ -184,6 +278,7 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       await _tokenStorage.clearToken();
       await _revenueCat.logOutUser();
+      await _googleSignIn.signOut().catchError((_) => null);
       return const ApiSuccess<void>(null);
     } catch (e) {
       return ApiFailure(UnknownNetworkException(message: e.toString()));

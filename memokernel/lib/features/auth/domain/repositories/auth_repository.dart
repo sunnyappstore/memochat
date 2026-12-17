@@ -14,6 +14,13 @@ abstract interface class AuthRepository {
     required String password,
     String? timezone,
   });
+  Future<ApiResult<AuthSessionModel>> loginWithGoogle({String? timezone});
+  Future<ApiResult<String>> requestPasswordReset({required String email});
+  Future<ApiResult<String>> confirmPasswordReset({
+    required String email,
+    required String code,
+    required String newPassword,
+  });
   Future<ApiResult<UserModel>> updateProfile({
     required String name,
     String? bio,

@@ -46,6 +46,15 @@ final class AuthRegisterRequested extends AuthEvent {
   List<Object?> get props => [name, email, password, timezone];
 }
 
+final class AuthGoogleLoginRequested extends AuthEvent {
+  final String? timezone;
+
+  const AuthGoogleLoginRequested({this.timezone});
+
+  @override
+  List<Object?> get props => [timezone];
+}
+
 final class AuthProfileUpdateRequested extends AuthEvent {
   final String name;
   final String? bio;
@@ -124,6 +133,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthCheckRequested>(_onCheck);
     on<AuthLoginRequested>(_onLogin);
     on<AuthRegisterRequested>(_onRegister);
+    on<AuthGoogleLoginRequested>(_onGoogleLogin);
     on<AuthProfileUpdateRequested>(_onUpdateProfile);
     on<AuthTimezoneUpdateRequested>(_onUpdateTimezone);
     on<AuthLogoutRequested>(_onLogout);
@@ -169,6 +179,21 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     result.when(
       success: (session) => emit(AuthAuthenticated(session.user)),
       failure: (err) => emit(AuthUnauthenticated(errorMessage: err.message)),
+    );
+  }
+
+  Future<void> _onGoogleLogin(
+    AuthGoogleLoginRequested event,
+    Emitter<AuthState> emit,
+  ) async {
+    emit(const AuthLoading());
+    final result = await _authRepository.loginWithGoogle(timezone: event.timezone);
+    result.when(
+      success: (session) => emit(AuthAuthenticated(session.user)),
+      failure: (err) {
+        final cancelled = err.message.toLowerCase().contains('cancelled');
+        emit(AuthUnauthenticated(errorMessage: cancelled ? null : err.message));
+      },
     );
   }
 

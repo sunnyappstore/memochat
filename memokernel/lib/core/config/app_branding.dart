@@ -21,4 +21,10 @@ abstract final class AppBranding {
     defaultValue: 'test_OUbaswcnmkgWimEVxGNfqxbCJmh',
   );
   static const String revenueCatEntitlementId = 'MemoKernel Pro';
+
+  // Google Sign-In Web OAuth Client ID (passed as serverClientId to receive idToken on Android)
+  static const String googleServerClientId = String.fromEnvironment(
+    'GOOGLE_SERVER_CLIENT_ID',
+    defaultValue: '',
+  );
 }

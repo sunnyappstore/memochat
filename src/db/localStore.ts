@@ -51,6 +51,7 @@ interface StoreData {
   transactions: FinanceTransaction[];
   quizzes: StudyQuiz[];
   adminBroadcasts?: AdminBroadcastLog[];
+  passwordResetCodes?: Array<{ email: string; codeHash: string; expiresAt: string }>;
 }
 
 function cosineSimilarity(a: number[], b: number[]): number {
@@ -162,6 +163,36 @@ export class LocalJsonVectorStore implements IMemoryStore {
     const found = this.data.users.find((u) => u.id === userId);
     if (!found) return false;
     found.timezone = timezone.trim();
+    await this.persist();
+    return true;
+  }
+
+  async updateUserPassword(userId: string, passwordHash: string): Promise<boolean> {
+    const found = this.data.users.find((u) => u.id === userId);
+    if (!found) return false;
+    found.passwordHash = passwordHash;
+    await this.persist();
+    return true;
+  }
+
+  async savePasswordResetCode(email: string, codeHash: string, expiresAt: string): Promise<void> {
+    const normalized = email.trim().toLowerCase();
+    const list = (this.data.passwordResetCodes ?? []).filter((c) => c.email !== normalized);
+    list.push({ email: normalized, codeHash, expiresAt });
+    this.data.passwordResetCodes = list;
+    await this.persist();
+  }
+
+  async consumePasswordResetCode(email: string, codeHash: string): Promise<boolean> {
+    const normalized = email.trim().toLowerCase();
+    const now = Date.now();
+    const list = this.data.passwordResetCodes ?? [];
+    const idx = list.findIndex(
+      (c) => c.email === normalized && c.codeHash === codeHash && Date.parse(c.expiresAt) > now
+    );
+    if (idx === -1) return false;
+    list.splice(idx, 1);
+    this.data.passwordResetCodes = list;
     await this.persist();
     return true;
   }
